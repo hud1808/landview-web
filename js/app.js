@@ -1,7 +1,7 @@
 // LandView 2.2 - giao dien chinh
 (function () {
   'use strict';
-  var PHIEN_BAN = '2.5.1';
+  var PHIEN_BAN = '2.5.2';
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function so(x, d) { return (+x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
@@ -23,7 +23,7 @@
   function taiXuong(ten, blob) {
     if (window.HDAndroid) { quaAndroid(ten, blob, false); return; }
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = ten;
-    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 60000);
   }
   function quaAndroid(ten, blob, chia) {
     return new Promise(function (ok) {
@@ -32,11 +32,17 @@
       r.readAsDataURL(blob);
     });
   }
+  // Chrome tu choi chia se .dxf, .zip (canShare van bao duoc) nen cac loai do tai thang ve may
+  var CHIA_SE_DUOC = /\.(txt|csv|png|jpe?g|webp|pdf|html?)$/i, LA_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   function chiaSe(ten, blob) {
     if (window.HDAndroid) return quaAndroid(ten, blob, true);
-    var f = new File([blob], ten, { type: blob.type || 'application/octet-stream' });
-    if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: ten }).catch(function () { });
-    taiXuong(ten, blob); return Promise.resolve();
+    function tai() { taiXuong(ten, blob); tb('Đã tải ' + ten + ' về máy, xem trong thư mục Tải xuống', 5000); }
+    if ((LA_IOS || CHIA_SE_DUOC.test(ten)) && navigator.canShare) {
+      var f = new File([blob], ten, { type: blob.type || 'application/octet-stream' });
+      // nguoi dung tu dong bang chia se (AbortError) thi thoi, con lai thi tai ve
+      if (navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: ten }).catch(function (e) { if (!e || e.name !== 'AbortError') tai(); });
+    }
+    tai(); return Promise.resolve();
   }
   function gunzip(u) {
     if (u[0] !== 0x1f || u[1] !== 0x8b) return Promise.resolve(new TextDecoder().decode(u));
