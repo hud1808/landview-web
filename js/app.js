@@ -1,7 +1,7 @@
 // LandView 2.2 - giao dien chinh
 (function () {
   'use strict';
-  var PHIEN_BAN = '2.8.1';
+  var PHIEN_BAN = '2.8.2';
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function so(x, d) { return (+x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
@@ -509,7 +509,7 @@
         gd.innerHTML = '<div class="the"><div class="dangMo"><span class="loai ' + loaiGoi(G) + '">' + TEN_LOAI[loaiGoi(G)] + '</span><div class="t"><small class="goi">Đang mở</small><b>' + esc(G.ten) + '</b></div></div>' +
           '<div class="soLieuGoi"><div><b>' + V.goi.thua.length + '</b><span>thửa</span></div><div><b>' + dsGhi.length + '</b><span>ghi chú</span></div><div class="doi" data-m="ttgoi"><b>' + chuKtt(ktt()) + '</b><span>KTT, đổi</span></div></div>' +
           '<div class="hangNut deu2"><button class="n" id="gVe"><i data-ic="banDo"></i><span>Về bản đồ</span></button><button class="n p" data-m="xuatghi"><i data-ic="anh"></i><span>Xuất ghi chú</span></button><button class="n p" data-m="saveas"><i data-ic="luu"></i><span>Save as</span></button></div>' +
-          (SUA.dem(V.goi) || V.goi._sua.ls.length ? '<div class="hangNut deu"><button class="n p" data-m="dasua"><i data-ic="lui"></i><span>Phần đã sửa (' + SUA.dem(V.goi) + '): lùi, khôi phục</span></button></div>' : '') + '</div>';
+          (SUA.dem(V.goi) || V.goi._sua.ls.length ? '<div class="hangNut mot"><button class="n p" data-m="dasua"><i data-ic="lui"></i><span>Phần đã sửa (' + SUA.dem(V.goi) + '): lùi, khôi phục</span></button></div>' : '') + '</div>';
         $('gVe').onclick = function () { hienTrang('pVe'); };
         ganLenh(gd);
       } else gd.innerHTML = '';
@@ -752,6 +752,7 @@
   var hienSua = null; // {b: buoc sua, bc: thua thay doi}
   function noiDinh() { return (cd().ve || {}).noi !== false; }
   function tenDt(o) { var m = CHON.moTa(o); return m.loai === 'chu' ? 'chữ "' + (m.t.length > 24 ? m.t.slice(0, 24) + '...' : m.t) + '"' : m.ten.toLowerCase(); }
+  function dtDai(o) { var m = CHON.moTa(o); return m.dt ? ' ' + so(m.dt, 1) + ' m²' : m.dai ? ' ' + so(m.dai, 2) + ' m' : ''; }
   function hoaDau(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
   // ve lai, ghep lai thua, luu xuong may; tra ve thua nao doi
   function sauSua(cu) {
@@ -817,7 +818,7 @@
     var S = V.goi._sua, ks = Object.keys(S.m), b = S.ls[S.ls.length - 1];
     if (!ks.length && !b) { tb('Bản vẽ chưa sửa đối tượng gốc nào'); return; }
     hop('<h3>Phần đã sửa</h3>' + (ks.length ? '' : '<p class="goi">Bản vẽ đang đúng như lúc mở file.</p>') + '<ul class="ds">' + ks.slice(0, 200).map(function (i) {
-      var o = S.tat[i]; return '<li><div class="t" data-di="' + i + '"><b>' + esc(hoaDau(tenDt(o))) + '</b><br><small>' + (S.m[i].x ? 'Đã xóa' : 'Đã sửa') + ' · Lớp ' + esc(V.goi.lop[o.l] || o.l) + '</small></div><button class="n p" data-kp="' + i + '">Khôi phục</button></li>';
+      var o = S.tat[i]; return '<li><div class="t" data-di="' + i + '"><b>' + esc(hoaDau(tenDt(o)) + dtDai(o)) + '</b><br><small>' + (S.m[i].x ? 'Đã xóa' : 'Đã sửa') + ' · Lớp ' + esc(V.goi.lop[o.l] || o.l) + '</small></div><button class="n p" data-kp="' + i + '">Khôi phục</button></li>';
     }).join('') + '</ul>' + (ks.length > 200 ? '<p class="goi">Còn ' + (ks.length - 200) + ' đối tượng nữa.</p>' : '') +
       '<div class="hang">' + (ks.length ? '<button class="n p" id="dsGoc">Trả về bản gốc</button>' : '') + (b ? '<button class="n p" id="dsLui">Lùi một bước</button>' : '') + '<button class="n" id="dsXong">Xong</button></div>', function (e) {
       function lam(bc, t) { dong(); anThanh(); if (trang === 'pGoi') dsGoi(); var s = chuThua(bc); tb(t + (s ? '. ' + s.replace(/\n/g, '. ') : ''), 4000); if (SUA.dem(V.goi) || S.ls.length) bangDaSua(); }
@@ -866,7 +867,7 @@
     nut.forEach(function (n) { n[2] = 'p'; });
     nut.unshift(['Sửa', function () { suaGoc(o); }, '', 've'], ['Xóa', function () { xoaGoc(o); }, 'd', 'xoa']);
     nut.push(['Dẫn tới', function () { batTimDiem([m.p[0], m.p[1]], m.loai === 'chu' ? m.t : m.ten); }, 'p', 'dan']);
-    bang += '<div class="hangNut deu">' + (m.loai === 'tron' || m.v ? '<button class="n p" id="dtSao"><i data-ic="ve"></i><span>Sao thành hình vẽ</span></button>' : '') + '<button class="n p" id="dtAn"><i data-ic="lop"></i><span>Ẩn lớp này</span></button></div>';
+    bang += '<div class="hangNut hai">' + (m.loai === 'tron' || m.v ? '<button class="n p" id="dtSao"><i data-ic="ve"></i><span>Sao thành hình vẽ</span></button>' : '') + '<button class="n p" id="dtAn"><i data-ic="lop"></i><span>Ẩn lớp này</span></button></div>';
     sheet({
       loai: 'dt', cao: false, than: bang, nut: nut, sau: function () { $('dtAn').onclick = function () { anLop(o.l); }; if ($('dtSao')) $('dtSao').onclick = function () { saoDt(m, o); }; },
       dau: '<div class="hang1"><div class="td1">' + esc(m.loai === 'chu' ? m.t : m.ten) + '</div>' + (lon ? '<div class="dtSo">' + lon + '</div>' : '') + '</div><div class="td2 mot">' + (phu.length ? esc(phu.join(' · ')) + '<br>' : '') + '<span class="oMau" style="background:' + esc(o.c || '#ffffff') + '"></span>' + esc((m.loai === 'chu' ? 'Chữ · ' : '') + 'Lớp ' + (lop || o.l)) + '</div>'
@@ -891,7 +892,7 @@
     var than = '<table class="bang"><tr><th>Điểm</th><th>X (m)</th><th>Y (m)</th><th>Cạnh (m)</th><th></th></tr>' +
       ds.map(function (d, i) { return '<tr data-i="' + i + '"><td>' + d.i + '</td><td>' + d.X + '</td><td>' + d.Y + '</td><td>' + d.c + '</td><td class="dan"><i data-ic="dan"></i></td></tr>'; }).join('') +
       '</table><p class="goi">Chạm vào một đỉnh để dẫn tới đỉnh đó bằng GPS. VN-2000, KTT ' + String(ktt()).replace('.', ',') + '.</p>' +
-      '<div class="hangNut deu"><button class="n p" id="bSao"><i data-ic="chep"></i><span>Sao chép</span></button><button class="n p" id="bTxt"><i data-ic="luu"></i><span>Lưu TXT</span></button><button class="n p" id="bAnh"><i data-ic="anh"></i><span>Ảnh sơ đồ</span></button></div>' + (t.dtN ? '<div class="hangNut deu"><button class="n p" id="bNhan"><i data-ic="ghi"></i><span>Sửa nhãn thành ' + so(t.dt, 1) + ' m²</span></button></div>' : '');
+      '<div class="hangNut deu"><button class="n p" id="bSao"><i data-ic="chep"></i><span>Sao chép</span></button><button class="n p" id="bTxt"><i data-ic="luu"></i><span>Lưu TXT</span></button><button class="n p" id="bAnh"><i data-ic="anh"></i><span>Ảnh sơ đồ</span></button></div>' + (t.dtN ? '<div class="hangNut mot"><button class="n p" id="bNhan"><i data-ic="ghi"></i><span>Sửa nhãn thành ' + so(t.dt, 1) + ' m²</span></button></div>' : '');
     sheet({
       loai: 'thua', dau: dau, than: than, cao: false,
       nut: [['Dẫn đỉnh', function () { danDinh(t); }, '', 'dan'], ['Tọa độ', function () { datCao(!tc.cao); }, 'p', 'toaDo'], ['Chia sẻ', function () { chiaSeThua(t); }, 'p', 'chiaSe'],

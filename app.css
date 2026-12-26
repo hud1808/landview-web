@@ -317,3 +317,7 @@ button.dong b.phu{margin-left:auto;font-weight:500;color:var(--phu);font-size:ca
 .oMau{display:inline-block;width:10px;height:10px;border-radius:3px;border:1px solid var(--vien);margin-right:6px;vertical-align:-1px}
 .dtKe.bat{background:var(--xanhNhat);border-color:var(--xanh)}
 .bcThua{color:var(--chu);font-weight:600}
+.hangNut.mot,.hangNut.hai{display:grid;grid-template-columns:1fr;gap:8px}
+.hangNut.hai{grid-template-columns:1fr 1fr}
+.hangNut.mot .n,.hangNut.hai .n{width:100%;min-width:0}
+.theGoi .hangNut.mot,#goiDang .hangNut.mot{padding:0;margin-top:8px}
