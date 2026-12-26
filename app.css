@@ -14,6 +14,7 @@ body.ngoai{--chu:#000;--phu:#1f2933;--vien:#5b6876;--fs:calc(17px*var(--tz));--x
 body.ngoai.toi{--chu:#fff;--phu:#e2e8ee;--vien:#9aa8b6;--xanh:#8fc2ff}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--nen);color:var(--chu);font:var(--fs)/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overscroll-behavior:none}
 .an{display:none!important}
+.fAn{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-user-select:none;user-select:none}
 i[data-ic],i.ic{display:inline-flex;flex:none}
 svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}

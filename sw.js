@@ -1,5 +1,5 @@
 // Service worker: luu san giao dien de dung khi mat mang. Anh nen ban do khong luu.
-var BAN = 'landview-2.3.1';
+var BAN = 'landview-2.3.2';
 var VO = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/vn2000.js', 'js/lvb.js', 'js/dgn-core.js', 'js/dwg-core.js', 'js/store.js', 'js/view.js', 'js/nmea.js', 'js/goinen.js', 'js/app.js', 'js/dgn-worker.js', 'js/dwg-worker.js'];
 self.addEventListener('install', function (e) {

@@ -1,7 +1,7 @@
 // LandView 2.2 - giao dien chinh
 (function () {
   'use strict';
-  var PHIEN_BAN = '2.3.1';
+  var PHIEN_BAN = '2.3.2';
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function so(x, d) { return (+x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
@@ -488,7 +488,7 @@
         return '<li data-mo="' + r.id + '"' + (dang ? ' class="dang"' : '') + '><span class="loai ' + l + '">' + TEN_LOAI[l] + '</span><div class="t"><b>' + esc(r.ten) + '</b><small>' + (dang ? 'Đang mở' : 'Mở ' + thoiGian(mo[r.id] || r.ngay)) +
           (n != null ? ' · ' + n + ' thửa' : '') + ' · KTT ' + (r.ktt || '?') + ' · ' + (r.kich / 1048576).toFixed(1) + ' MB</small></div>' +
           '<button class="nutTron" data-xoa="' + r.id + '" title="Xóa"><i data-ic="xoa"></i></button></li>';
-      }).join('') : '<li class="rong">' + (a.length ? 'Không có bản vẽ nào khớp' : 'Chưa có bản vẽ nào. Bấm Mở file ở trên, hoặc mở file .dgn, .dwg từ Zalo, trình quản lý file bằng LandView.') + '</li>';
+      }).join('') : '<li class="rong">' + (a.length ? 'Không có bản vẽ nào khớp' : (window.HDAndroid ? 'Chưa có bản vẽ nào. Bấm Mở file ở trên, hoặc mở file .dgn, .dwg từ Zalo, trình quản lý file bằng LandView.' : 'Chưa có bản vẽ nào. Bấm Mở file ở trên. File nhận qua Zalo thì lưu vào máy (Tệp) trước rồi mở từ đây.')) + '</li>';
       napIcon($('pGoi'));
       e.querySelectorAll('[data-mo]').forEach(function (li) {
         li.onclick = function (ev) {
@@ -1882,10 +1882,12 @@
   }
   function ganLenh(goc0) { goc0.querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () { var m = b.dataset.m; if (b.closest('#hop')) dong(); lenh(m); }; }); }
   ganLenh($('pGoi')); ganLenh($('pGhi')); ganLenh($('pCai'));
-  $('fMo').onchange = function () { var f = this.files[0]; this.value = ''; moFile(f); };
-  $('fKml').onchange = function () { var f = this.files[0]; this.value = ''; if (f) nhapKml(f); };
-  $('fTxt').onchange = function () { var f = this.files[0]; this.value = ''; if (f) nhapTxt(f); };
-  $('fNen').onchange = function () { var f = this.files[0]; this.value = ''; if (f) nhapGoiNen(f); };
+  // o chon file khong dat accept: iPhone va Chrome Android lam mo file .dgn, .dwg vi khong biet duoi nay; kiem duoi sau khi chon
+  function dungDuoi(f, ds) { if (!f) return false; var e = (f.name.split('.').pop() || '').toLowerCase(); if (ds.indexOf(e) >= 0) return true; tb('Cần file ' + ds.map(function (d) { return '.' + d; }).join(', ') + ', bạn chọn ' + f.name, 4000); return false; }
+  $('fMo').onchange = function () { var f = this.files[0]; if (dungDuoi(f, ['dgn', 'dwg', 'kml', 'kmz', 'txt', 'csv', 'mbtiles'])) moFile(f); };
+  $('fKml').onchange = function () { var f = this.files[0]; if (dungDuoi(f, ['kml', 'kmz'])) nhapKml(f); };
+  $('fTxt').onchange = function () { var f = this.files[0]; if (dungDuoi(f, ['txt', 'csv'])) nhapTxt(f); };
+  $('fNen').onchange = function () { var f = this.files[0]; if (dungDuoi(f, ['mbtiles', 'zip'])) nhapGoiNen(f); };
   $('phienBan').textContent = PHIEN_BAN;
 
   // ---------- khoi dong ----------
@@ -1916,5 +1918,11 @@
     return false;
   };
   if ('launchQueue' in window) window.launchQueue.setConsumer(function (p) { if (p.files && p.files.length) p.files[0].getFile().then(moFile); });
-  if (!window.HDAndroid && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { });
+  if (!window.HDAndroid && 'serviceWorker' in navigator && location.protocol === 'https:') {
+    // co ban moi: tu tai lai ngay neu nguoi dung chua cham vao trang
+    var coCu = !!navigator.serviceWorker.controller, daCham = false;
+    window.addEventListener('pointerdown', function () { daCham = true; }, { once: true, capture: true });
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (coCu && !daCham) { coCu = false; location.reload(); } });
+    navigator.serviceWorker.register('sw.js').catch(function () { });
+  }
 })();
