@@ -3,40 +3,8 @@
 var GHI = (function () {
   'use strict';
   // ---------------------------------------------------------- chuan hoa doi tuong
-  var DUNG = 0.0012; // sai so nhan lai duong tron: toa do goi lam tron mm
   function r4(v) { return Math.round(v * 1e4) / 1e4; }
-  // chuoi dinh -> {x,y,r} hoac cung tron {x,y,r,a0,a1}, null neu khong phai
-  function laTron(p, vong) {
-    var n = p.length / 2;
-    if (n < 9) return null;
-    var kin = Math.abs(p[0] - p[2 * n - 2]) + Math.abs(p[1] - p[2 * n - 1]) < 1e-6;
-    if (kin) { n--; vong = true; }
-    if (vong && n < 12) return null;
-    var i, cx, cy, r;
-    if (vong) {
-      cx = 0; cy = 0; for (i = 0; i < n; i++) { cx += p[2 * i]; cy += p[2 * i + 1]; } cx /= n; cy /= n;
-      r = 0; for (i = 0; i < n; i++) r += Math.hypot(p[2 * i] - cx, p[2 * i + 1] - cy); r /= n;
-    } else {
-      var m = n >> 1, ax = p[0], ay = p[1], bx = p[2 * m] - ax, by = p[2 * m + 1] - ay, dx = p[2 * n - 2] - ax, dy = p[2 * n - 1] - ay, d = 2 * (bx * dy - by * dx);
-      if (Math.abs(d) < 1e-9) return null;
-      var b2 = bx * bx + by * by, d2 = dx * dx + dy * dy, ux = (dy * b2 - by * d2) / d, uy = (bx * d2 - dx * b2) / d;
-      cx = ax + ux; cy = ay + uy; r = Math.hypot(ux, uy);
-      var day = Math.hypot(dx, dy), vong0 = Math.hypot(p[2 * m] - (ax + dx / 2), p[2 * m + 1] - (ay + dy / 2));
-      if (vong0 < 0.01 || r > 1e5 || r > day * 200) return null;
-    }
-    if (!(r > 0.012)) return null;
-    var c0 = Infinity, c1 = 0, k = vong ? n : n - 1, dau = 0;
-    for (i = 0; i < n; i++) if (Math.abs(Math.hypot(p[2 * i] - cx, p[2 * i + 1] - cy) - r) > DUNG) return null;
-    for (i = 0; i < k; i++) {
-      var j = (i + 1) % n, c = Math.hypot(p[2 * j] - p[2 * i], p[2 * j + 1] - p[2 * i + 1]); if (c < c0) c0 = c; if (c > c1) c1 = c;
-      var q = (p[2 * i] - cx) * (p[2 * j + 1] - cy) - (p[2 * i + 1] - cy) * (p[2 * j] - cx), h = q > 0 ? 1 : -1;
-      if (c > 0.003) { if (dau && h !== dau) return null; dau = h; }
-    }
-    if (c1 - c0 > 0.0035) return null;
-    if (vong) return { x: cx, y: cy, r: r };
-    var a0 = Math.atan2(p[1] - cy, p[0] - cx), a1 = Math.atan2(p[2 * n - 1] - cy, p[2 * n - 2] - cx);
-    return dau >= 0 ? { x: cx, y: cy, r: r, a0: a0, a1: a1 } : { x: cx, y: cy, r: r, a0: a1, a1: a0 };
-  }
+  var laTron = (typeof HINH !== 'undefined' ? HINH : require('./hinh.js')).laTron;
   function boTrung(p) { var n = p.length; return n >= 4 && Math.abs(p[0] - p[n - 2]) + Math.abs(p[1] - p[n - 1]) < 1e-6 ? p.slice(0, n - 2) : p; }
   // vung to -> cac tu giac [x1,y1,x2,y2,x3,y3,x4,y4] theo vong
   function tuGiac(R) {
