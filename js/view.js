@@ -440,7 +440,7 @@ var V = (function () {
 
   // ---- thao tac cham ----
   function ganSuKien() {
-    var ptr = new Map(), batDau = null, keo = false, pinch = null, hen = null, lanCham = 0;
+    var ptr = new Map(), nam = false, batDau = null, keo = false, pinch = null, hen = null, lanCham = 0;
     function pos(e) { var r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
     cv.addEventListener('pointerdown', function (e) {
       cv.setPointerCapture(e.pointerId);
@@ -448,9 +448,10 @@ var V = (function () {
       if (ptr.size === 1) {
         batDau = { p: p, t: Date.now(), cx: V.cx, cy: V.cy }; keo = false;
         clearTimeout(hen);
-        hen = setTimeout(function () { if (!keo && ptr.size === 1 && V.onLong) { keo = true; var w = V.toWorld(p[0], p[1]); V.onLong(w[0], w[1], p[0], p[1]); } }, 600);
+        nam = !!(V.onNam && V.onNam(p[0], p[1]));
+        if (!nam) hen = setTimeout(function () { if (!keo && ptr.size === 1 && V.onLong) { keo = true; var w = V.toWorld(p[0], p[1]); V.onLong(w[0], w[1], p[0], p[1]); } }, 600);
       } else if (ptr.size === 2) {
-        clearTimeout(hen); keo = true;
+        clearTimeout(hen); if (nam && keo && V.onTha) V.onTha(); nam = false; keo = true;
         var a = Array.from(ptr.values()); pinch = { d: Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]), m: [(a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2], s: V.s, cx: V.cx, cy: V.cy };
       }
     });
@@ -460,6 +461,7 @@ var V = (function () {
       if (ptr.size === 1 && batDau) {
         var dx = p[0] - batDau.p[0], dy = p[1] - batDau.p[1];
         if (!keo && Math.hypot(dx, dy) > 8) { keo = true; clearTimeout(hen); }
+        if (keo && nam) { if (V.onKeoDiem) V.onKeoDiem(p[0], p[1]); return; }
         if (keo && !pinch) { if (V.onKeo) V.onKeo(); tuDong = false; V.cx = batDau.cx - dx / V.s; V.cy = batDau.cy + dy / V.s; can = true; if (V.onMove) V.onMove(); }
       } else if (ptr.size === 2 && pinch) {
         var a = Array.from(ptr.values()), d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]), m = [(a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2];
@@ -473,6 +475,8 @@ var V = (function () {
       var p = ptr.get(e.pointerId); ptr.delete(e.pointerId); soCham = ptr.size;
       clearTimeout(hen);
       if (ptr.size === 0) {
+        if (nam && keo && V.onTha) V.onTha();
+        nam = false;
         if (!keo && batDau && Date.now() - batDau.t < 500) {
           var now = Date.now();
           if (now - lanCham < 300 && !V.cheDoBan) { zoomTai(p, 2); lanCham = 0; }
@@ -495,6 +499,27 @@ var V = (function () {
   }
   V.zoom = function (k) { zoomTai([W / 2, H / 2], k); };
 
+  // cac canh cua ban ve co the cham vong tron (x, y, r): [[x1, y1, x2, y2]...]
+  V.doanGan = function (x, y, r) {
+    var kq = [], X0 = x - r, X1 = x + r, Y0 = y - r, Y1 = y + r;
+    if (!V.goi) return kq;
+    function them(a, b, c, d) { if ((a < X0 && c < X0) || (a > X1 && c > X1) || (b < Y0 && d < Y0) || (b > Y1 && d > Y1) || kq.length > 600) return; kq.push([a, b, c, d]); }
+    var ds = V.goi.doiTuong;
+    for (var i = 0; i < ds.length; i++) {
+      var o = ds[i], b = o._b;
+      if (!b || (o.k !== 'l' && o.k !== 'v') || o.f === 3 || (o.md || 0) !== V.model || V.lopAn[o.l]) continue;
+      if (b[0] > X1 || b[2] < X0 || b[1] > Y1 || b[3] < Y0) continue;
+      var p = o.p, n = p.length, j;
+      if (o.k === 'l' && o.r && o.r.length === 1 && o.r[0] === 0) { for (j = 0; j + 3 < n; j += 4) them(p[j], p[j + 1], p[j + 2], p[j + 3]); continue; }
+      var st = o.r && o.r.length ? o.r : [0];
+      for (var k = 0; k < st.length; k++) {
+        var a0 = st[k], a1 = k + 1 < st.length ? st[k + 1] : n;
+        for (j = a0; j + 3 < a1; j += 2) them(p[j], p[j + 1], p[j + 2], p[j + 3]);
+        if (o.k === 'v' && a1 - a0 >= 6) them(p[a1 - 2], p[a1 - 1], p[a0], p[a0 + 1]);
+      }
+    }
+    return kq;
+  };
   // tim dinh gan nhat (bat diem)
   V.timDinh = function (px, py, tol, them) {
     tol = tol || 16;

@@ -306,3 +306,10 @@ button.dong b.phu{margin-left:auto;font-weight:500;color:var(--phu);font-size:ca
 #hop .hai label{margin-top:10px}
 #hop .doan{margin-bottom:2px}
 #hop .ds li .t b{word-break:break-word}
+/* cong cu ve */
+.kieuVe{display:flex;width:100%}
+.kieuVe button{flex:1 1 auto;padding:0 6px!important;white-space:nowrap}
+.nhanNho{color:var(--phu);font-size:calc(12px*var(--tz));font-weight:600;margin:10px 0 2px}
+.chip{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0}
+.chip button{border:1px solid var(--vien);background:var(--mat);color:var(--phu);border-radius:16px;min-height:34px;padding:0 12px;font-size:calc(13px*var(--tz));font-weight:600}
+.chip button.bat{background:var(--xanh);border-color:var(--xanh);color:#fff}

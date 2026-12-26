@@ -1,7 +1,7 @@
 // LandView 2.2 - giao dien chinh
 (function () {
   'use strict';
-  var PHIEN_BAN = '2.4.0';
+  var PHIEN_BAN = '2.5.0';
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function so(x, d) { return (+x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
@@ -96,6 +96,8 @@
     vung: '<path d="M4 8 12 3l8 6-3 11H7z"/>',
     duong: '<path d="M3 18 9 8l6 6 6-10"/>',
     tam: '<path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="3"/>',
+    vuong: '<path d="M5 3v16h16"/><path d="M5 13h6v6"/>',
+    song: '<path d="M4 16 16 4M8 20 20 8"/>',
     nhap: '<path d="M12 15V3M7 10l5 5 5-5"/><path d="M5 13v7h14v-7"/>',
     ghiDiem: '<path d="M12 22s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><path d="M12 6.5v7M8.5 10h7"/>',
     danhSach: '<path d="M9 6h12M9 12h12M9 18h12"/><circle class="f" cx="4" cy="6" r="1.6"/><circle class="f" cx="4" cy="12" r="1.6"/><circle class="f" cx="4" cy="18" r="1.6"/>',
@@ -111,7 +113,7 @@
   // ---------- trang thai ----------
   var G = null;          // {id, ten, ...} ban ghi goi dang mo
   var cheDo = '';        // '', do, dt, td, ghi, ve, hc
-  var diemDo = [], thuaChon = null, veTam = null, mauVe = '#e8336b';
+  var diemDo = [], thuaChon = null, mauVe = '#e8336b';
   var dsGhi = [], dsVe = [], dsDs = [], dsKml = [];
   var gps = null, gpsTheo = false, gpsId = null, dichGps = [0, 0], gpsDaDen = false;
   var GPS_TOT = 15, MAU_TOI_THIEU = 5;
@@ -472,7 +474,8 @@
     'do': ['Đo khoảng cách', 'Chạm để thêm điểm đo, điểm tự bắt vào đỉnh gần nhất'],
     'dt': ['Đo diện tích', 'Chạm các đỉnh của vùng cần đo, điểm tự bắt vào đỉnh gần nhất'],
     'td': ['Lấy tọa độ', 'Chạm vào bản vẽ để lấy tọa độ điểm'],
-    've': ['Vẽ', 'Chạm để thêm điểm, rồi Lưu đường hoặc Lưu vùng'],
+    've': ['Vẽ', 'Chạm để đặt điểm, kéo để chỉnh'],
+    'sua': ['Sửa hình', 'Kéo đỉnh để sửa hình'],
     'ghi': ['Ghi chú', 'Chạm vào vị trí cần ghi chú, có thể kèm ảnh chụp'],
     'hc': ['Hiệu chỉnh GPS', 'Chạm vào điểm bạn đang đứng trên bản vẽ'],
     'gd': ['Ghi điểm', 'Đứng tại điểm cần đo rồi bấm Ghi điểm']
@@ -804,15 +807,16 @@
     thuaChon = null; datCheDo(m);
   }
   function datCheDo(m) {
+    if (cheDo === 've' || cheDo === 'sua') CV.ra();
     cheDo = m; V.cheDoBan = !!m;
     if (m !== 'td') tamDiem = null;
     if (cheDo !== 'gd' && doTB) huyTB();
     if (m === 'do' || m === 'dt') { diemDo = []; capNhatDo(); }
     else if (m === 'ghi') sheet({ loai: 'ghi', dau: '<div class="td1">Ghi chú</div><div class="td2">' + TEN_CHE_DO.ghi[1] + '</div>', nut: [['Danh sách', function () { hienTrang('pGhi'); }, 'p', 'ghi'], ['Thoát', function () { datCheDo(''); anThanh(); }, 'p', 'dong']] });
     else if (m === 'td') bangToaDoMo();
-    else if (m === 've') { veTam = { p: [], c: mauVe }; capNhatVe(); }
+    else if (m === 've') CV.vao();
     else if (m === 'gd') { if (gpsId === null) batGps(); capNhatGhiDiem(true); }
-    else if (!m) { diemDo = []; veTam = null; if (doTB) huyTB(); }
+    else if (!m) { diemDo = []; if (doTB) huyTB(); }
     capNhatTieuDe(); V.ve();
   }
   $('cheDoTat').onclick = function () { datCheDo(''); anThanh(); };
@@ -870,19 +874,35 @@
         ['Lưu', function () { if (diemDo.length < 4) return; luuVe({ p: diemDo.slice(), c: '#ffd800', dong: laDt }); tb('Đã lưu thành hình vẽ'); }, 'p', 'luu'], ['Chép', function () { chep(chu); }, 'p', 'chep'], ['Xong', function () { datCheDo(''); anThanh(); }, '', 'xong']]
     });
   }
-  function capNhatVe() {
-    var nut = [['Lùi', function () { veTam.p.splice(-2, 2); capNhatVe(); V.ve(); }, 'p', 'lui'], ['Lưu đường', function () { xongVe(false); }, 'p', 'duong'], ['Lưu vùng', function () { xongVe(true); }, '', 'vung']];
-    nut.push(['Xong', function () { datCheDo(''); anThanh(); }, 'p', 'xong']);
-    var n = veTam.p.length / 2;
-    var mau = '<div class="hangMau">' + MAU.map(function (m, i) { return '<button class="mau' + (m === veTam.c ? ' on' : '') + '" data-mau="' + i + '" style="background:' + m + '" aria-label="Màu ' + (i + 1) + '"></button>'; }).join('') + '</div>';
-    sheet({ loai: 've', dau: '<div class="td1">Vẽ</div><div class="td2">' + (n ? n + ' điểm' + (n >= 2 ? ', dài ' + so(dai(veTam.p), 2) + ' m' : '') : TEN_CHE_DO.ve[1]) + '</div>' + mau, nut: nut,
-      sau: function () { $('tcNoiDung').querySelectorAll('[data-mau]').forEach(function (b) { b.onclick = function () { veTam.c = mauVe = MAU[+b.dataset.mau]; capNhatVe(); V.ve(); }; }); } });
+  // ---------- cong cu ve (js/cve.js) ----------
+  function diemPhu(tru) {
+    var r = [], g = goc();
+    if (gps) r.push([gps.x, gps.y]);
+    dsDs.forEach(function (d) { r.push([d.x - g[0], d.y - g[1]]); });
+    dsDiem.forEach(function (d) { r.push([d.Y - g[0], d.X - g[1]]); });
+    dsVe.forEach(function (d) { if (d.loai && d !== tru) r.push([d.p[0], d.p[1]]); });
+    dsKml.forEach(function (k) { k.items.forEach(function (it) { if (it.k === 'p') r.push([it.p[0], it.p[1]]); }); });
+    return r;
   }
-  function xongVe(dongVung) {
-    if (veTam.p.length < 4) { tb('Cần ít nhất 2 điểm'); return; }
-    luuVe({ p: veTam.p.slice(), c: veTam.c, dong: dongVung }); veTam = { p: [], c: veTam.c }; capNhatVe(); V.ve(); tb(dongVung ? 'Đã lưu vùng' : 'Đã lưu đường');
+  function baoChop(x, y, ten) {
+    if (!chop || chop.x !== x || chop.y !== y) rung(12);
+    chop = { x: x, y: y, ten: ten }; clearTimeout(batDiem.hen); batDiem.hen = setTimeout(function () { chop = null; V.ve(); }, 900);
   }
-  function luuVe(d) { d.goi = G.id; d.luc = Date.now(); return Kho.luu('ve', d).then(function () { dsVe.push(d); V.ve(); }); }
+  function thoatVe() { datCheDo(''); anThanh(); }
+  var CV = CongCuVe({
+    $: $, sheet: sheet, hop: hop, dong: dong, tb: tb, so: so, f3: f3, esc: esc, goc: goc, XY: XY, cd: cd, luuCd: luuCd, dai: dai, dienTich: dienTich, chep: chep, nhapToaDo: nhapToaDo, datCao: datCao, MAU: MAU,
+    ds: function () { return dsVe; }, gps: function () { return gps; }, diemPhu: diemPhu, chop: baoChop, hienTam: function () { return hienTam; }, batTam: batTam,
+    mau: function (c) { if (c) mauVe = c; return mauVe; },
+    luu: function (d) { return luuVe(d); },
+    ghiLai: function (d) { Kho.luu('ve', d).catch(function (e) { tb('Không lưu được: ' + e.message, 4000); }); },
+    xoa: function (d) { dsVe = dsVe.filter(function (x) { return x !== d; }); if (d.id) Kho.xoa('ve', d.id); },
+    vaoSua: function (d) { thuaChon = null; datCheDo('sua'); CV.sua(d); V.ve(); },
+    vaoVe: function () { thuaChon = null; datCheDo('ve'); }, thoat: thoatVe
+  });
+  V.onNam = function (px, py) { return (cheDo === 've' || cheDo === 'sua') && CV.nam(px, py); };
+  V.onKeoDiem = function (px, py) { CV.keo(px, py); };
+  V.onTha = function () { CV.tha(); };
+  function luuVe(d) { d.goi = G.id; d.luc = Date.now(); dsVe.push(d); V.ve(); return Kho.luu('ve', d).catch(function (e) { tb('Không lưu được hình vẽ: ' + e.message, 4000); }); }
 
   // ---------- ghi chu ----------
   function anhNho(file, chu) {
@@ -1632,7 +1652,12 @@
     lops.forEach(function (l, i) { w(0, 'LAYER', 2, l, 70, 0, 62, [3, 1, 2, 7, 6, 30, 1][i], 6, 'CONTINUOUS'); });
     w(0, 'ENDTAB', 0, 'ENDSEC', 0, 'SECTION', 2, 'ENTITIES');
     if (!chiDiem) V.goi.thua.forEach(function (t) { t.v.forEach(function (r) { pl('LV_THUA', r, true, 3); }); tx('LV_THUA', t.x, t.y, 1, t.so + (t.dt ? ' (' + t.dt + ')' : ''), 3); });
-    if (!chiDiem) dsVe.forEach(function (d) { pl('LV_VE', d.p, d.dong, aci(d.c)); });
+    if (!chiDiem) dsVe.forEach(function (d) {
+      if (d.loai === 'tron') w(0, 'CIRCLE', 8, 'LV_VE', 62, aci(d.c), 10, f3(g[0] + d.p[0]), 20, f3(g[1] + d.p[1]), 30, 0, 40, f3(d.r));
+      else if (d.loai === 'chu') w(0, 'TEXT', 8, 'LV_VE', 62, aci(d.c), 10, f3(g[0] + d.p[0]), 20, f3(g[1] + d.p[1]), 30, 0, 40, d.h, 1, dxfChu(d.t), 72, 1, 11, f3(g[0] + d.p[0]), 21, f3(g[1] + d.p[1]), 31, 0, 73, 2);
+      else pl('LV_VE', d.p, d.dong, aci(d.c));
+      if (d.ten) { var kb = V.bb(d.p); tx('LV_VE', (kb[0] + kb[2]) / 2, (kb[1] + kb[3]) / 2, 1, d.ten, aci(d.c)); }
+    });
     if (!chiDiem) dsDs.forEach(function (d) { w(0, 'POINT', 8, 'LV_KHONGCHE', 10, f3(d.x), 20, f3(d.y), 30, d.z || 0); tx('LV_KHONGCHE', d.x - g[0] + 0.5, d.y - g[1] + 0.5, 1, d.ten, 7); });
     if (!chiDiem) dsGhi.forEach(function (d) { w(0, 'POINT', 8, 'LV_GHICHU', 10, f3(g[0] + d.x), 20, f3(g[1] + d.y), 30, 0); tx('LV_GHICHU', d.x + 0.5, d.y + 0.5, 0.8, (d.t || '').replace(/\n/g, ' '), 6); });
     if (!chiDiem) dsKml.forEach(function (r) { r.items.forEach(function (it) { if (it.k === 'p') { w(0, 'POINT', 8, 'LV_KML', 10, f3(g[0] + it.p[0]), 20, f3(g[1] + it.p[1]), 30, 0); if (it.ten) tx('LV_KML', it.p[0] + 0.5, it.p[1] + 0.5, 1, it.ten, 6); } else pl('LV_KML', it.p, it.k === 'v', 6); }); });
@@ -1763,7 +1788,8 @@
     if (!V.goi) return;
     if (cheDo === 'td') { diemToaDo(batDiem(x, y, px, py)); return; }
     if (cheDo === 'do' || cheDo === 'dt') { var p = batDiem(x, y, px, py); diemDo.push(p[0], p[1]); capNhatDo(); V.ve(); return; }
-    if (cheDo === 've') { var q = batDiem(x, y, px, py); veTam.p.push(q[0], q[1]); capNhatVe(); V.ve(); return; }
+    if (cheDo === 've') { CV.cham(x, y); return; }
+    if (cheDo === 'sua') { CV.chamSua(x, y, px, py); return; }
     if (cheDo === 'ghi') { datCheDo(''); anThanh(); moGhi({ x: x, y: y, anh: [] }); return; }
     if (cheDo === 'hc') { chayHieuChinh(batDiem(x, y, px, py)); return; }
     if (cheDo === 'gd') { var d0 = timDiemDo(x, y); if (d0) suaDiem(d0); return; }
@@ -1778,13 +1804,9 @@
         nut: [['Dẫn tới', function () { batTimDiem(pk, 'Điểm ' + dk.ten); }, '', 'dan'], ['Dẫn đường', function () { danDuong(pk); }, 'p', 'xe'], ['Hiệu chỉnh', function () { if (gpsId === null) batGps(); chayHieuChinh(pk); }, 'p', 'gps'], ['Chép', function () { chep(dk.ten + '\t' + f3(dk.y) + '\t' + f3(dk.x)); }, 'p', 'chep'], ['Xóa', function () { Kho.xoa('ds', dk.id).then(function () { dsDs = dsDs.filter(function (d) { return d !== dk; }); anThanh(); V.ve(); }); }, 'd', 'xoa']] });
       return;
     }
-    var hv = dsVe.find(function (d) { for (var i = 0; i < d.p.length; i += 2) if (Math.hypot(d.p[i] - x, d.p[i + 1] - y) < tol) return true; return false; });
-    if (hv) {
-      sheet({ loai: 'hv', dau: '<div class="td1">Hình vẽ ' + (hv.dong ? 'vùng' : 'đường') + '</div><div class="lonSo">' + (hv.dong ? so(dienTich(hv.p), 2) + '<small>m²</small>' : so(dai(hv.p), 2) + '<small>m</small>') + '</div><div class="td2">' + (hv.dong ? 'Chu vi ' + so(dai(hv.p, true), 2) + ' m · ' : '') + hv.p.length / 2 + ' điểm' + (hv.luc ? ' · ' + new Date(hv.luc).toLocaleDateString('vi-VN') : '') + '</div>',
-        nut: [['Xóa', function () { if (!confirm('Xóa hình vẽ này?')) return; Kho.xoa('ve', hv.id).then(function () { dsVe = dsVe.filter(function (d) { return d !== hv; }); anThanh(); V.ve(); }); }, 'd', 'xoa']] });
-      return;
-    }
+    var hv = CV.tim(x, y, true); if (hv) { CV.hien(hv); return; }
     var t = thuaTai(x, y);
+    if (!t && (hv = CV.tim(x, y, false))) { CV.hien(hv); return; }
     if (t) chonThua(t);
     else if (!mucTieu && (thuaChon || tc.loai !== 'chinh')) { thuaChon = null; tamDiem = null; anThanh(); V.ve(); }
   };
@@ -1807,8 +1829,7 @@
         else { duong(it.p, it.k === 'v'); c.stroke(); }
       });
     });
-    dsVe.forEach(function (d) { c.strokeStyle = d.c; c.lineWidth = 2.5; duong(d.p, d.dong); if (d.dong) { c.globalAlpha = 0.18; c.fillStyle = d.c; c.fill(); c.globalAlpha = 1; } c.stroke(); });
-    if (veTam && veTam.p.length) { c.strokeStyle = veTam.c; c.lineWidth = 2.5; c.setLineDash([6, 4]); duong(veTam.p); c.stroke(); c.setLineDash([]); for (var i = 0; i < veTam.p.length; i += 2) { var q = V.toScr(veTam.p[i], veTam.p[i + 1]); c.fillStyle = veTam.c; c.fillRect(q[0] - 3, q[1] - 3, 6, 6); } }
+    CV.ve(c, nhan);
     if (thuaChon) {
       var r = dinhThua(thuaChon), n = r.length / 2;
       thuaChon.v.forEach(function (rr) { c.strokeStyle = '#00e5ff'; c.lineWidth = 3; duong(rr, true); c.stroke(); });
@@ -1839,7 +1860,7 @@
       });
     }
     if (tamDiem) { var t = V.toScr(tamDiem[0], tamDiem[1]); c.strokeStyle = '#ff3b3b'; c.lineWidth = 2; c.beginPath(); c.arc(t[0], t[1], 9, 0, 7); c.moveTo(t[0] - 14, t[1]); c.lineTo(t[0] + 14, t[1]); c.moveTo(t[0], t[1] - 14); c.lineTo(t[0], t[1] + 14); c.stroke(); }
-    if (chop) { var cp = V.toScr(chop.x, chop.y); c.strokeStyle = '#00e676'; c.lineWidth = 3; c.beginPath(); c.arc(cp[0], cp[1], 15, 0, 7); c.stroke(); c.fillStyle = '#00e676'; c.beginPath(); c.arc(cp[0], cp[1], 4, 0, 7); c.fill(); }
+    if (chop) { var cp = V.toScr(chop.x, chop.y); c.strokeStyle = '#00e676'; c.lineWidth = 3; c.beginPath(); c.arc(cp[0], cp[1], 15, 0, 7); c.stroke(); c.fillStyle = '#00e676'; c.beginPath(); c.arc(cp[0], cp[1], 4, 0, 7); c.fill(); if (chop.ten) nhan(chop.ten, cp[0] + 18, cp[1] + 20, '#00e676'); }
     if (mucTieu) {
       var mt = V.toScr(mucTieu.x, mucTieu.y), mau = mucTieu.toi ? '#00e676' : '#ff2d2d';
       c.strokeStyle = mau; c.lineWidth = 3; c.beginPath(); c.arc(mt[0], mt[1], 12, 0, 7); c.stroke(); c.beginPath(); c.arc(mt[0], mt[1], 20, 0, 7); c.globalAlpha = 0.5; c.stroke(); c.globalAlpha = 1; c.beginPath(); c.arc(mt[0], mt[1], 3, 0, 7); c.fillStyle = mau; c.fill();
