@@ -1,7 +1,7 @@
 // LandView 2.2 - giao dien chinh
 (function () {
   'use strict';
-  var PHIEN_BAN = '2.3.0';
+  var PHIEN_BAN = '2.3.1';
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function so(x, d) { return (+x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
@@ -76,6 +76,7 @@
     toaDo: '<circle cx="12" cy="12" r="4"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/>',
     ve: '<path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/>',
     dan: '<path d="M12 2 4 21l8-5 8 5z"/>',
+    xe: '<path d="M12 2 22 12 12 22 2 12z"/><path d="M9 15v-4h6M12.5 8.5 15 11l-2.5 2.5"/>',
     muiTen: '<path class="f" d="M12 1 4 22l8-5 8 5z"/>',
     xuat: '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/>',
     chiaSe: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/>',
@@ -121,6 +122,15 @@
   function goc() { return V.goi ? V.goi.goc : [0, 0]; }
   function ktt() { return V.goi && V.goi.ktt ? V.goi.ktt : (cd().ktt || 105); }
   function XY(x, y) { var g = goc(); return 'X: ' + f3(g[1] + y) + '  Y: ' + f3(g[0] + x); }
+  // dan duong: mo Google Maps bang lien ket thuong, khong can API key
+  function linkDuong(x, y) { return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(latlon(x, y).replace(' ', '')); }
+  function danDuong(p) {
+    if (!p) { tb('Bản vẽ chưa có vị trí để dẫn đường'); return; }
+    if (V.goi && !V.goi.ktt) { tb('Bản vẽ chưa có kinh tuyến trục nên chưa dẫn đường được', 3500); return; }
+    var u = linkDuong(p[0], p[1]);
+    if (window.HDAndroid) { location.href = u; return; }
+    var a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+  }
   function latlon(x, y) { var g = goc(), l = VN2000.vn2wgs(g[0] + x, g[1] + y, ktt()); return l[0].toFixed(7) + ', ' + l[1].toFixed(7); }
 
   // ---------- giu co chu dung thiet ke (mot so may phong to chu trong WebView du da dat textZoom 100) ----------
@@ -183,7 +193,7 @@
   function sheetChinh() {
     var dau = '<div class="congCu">' + CONG_CU.map(function (c) { return '<button id="' + c[0] + '" data-cong="' + c[1] + '"><i data-ic="' + c[3] + '"></i><span>' + c[2] + '</span></button>'; }).join('') + '</div>';
     var than = '<ul class="dsNho">' + [
-      ['ttgoi', 'caiDat', 'Thông tin bản vẽ: tên, kinh tuyến trục, đơn vị'], ['toi', 'toaDo', 'Đi tới tọa độ X Y'], ['timdiem', 'dan', 'Dẫn tới tọa độ X Y bằng GPS'], ['txt', 'nhap', 'Nhập điểm khống chế TXT, CSV'],
+      ['ttgoi', 'caiDat', 'Thông tin bản vẽ: tên, kinh tuyến trục, đơn vị'], ['toi', 'toaDo', 'Đi tới tọa độ X Y'], ['timdiem', 'dan', 'Dẫn tới tọa độ X Y bằng GPS'], ['gmap', 'xe', 'Dẫn đường tới bản vẽ bằng Google Maps'], ['txt', 'nhap', 'Nhập điểm khống chế TXT, CSV'],
       ['kml', 'banDo', 'Lớp KML, KMZ'], ['diem', 'danhSach', 'Điểm đo hiện trường, xuất TXT, CSV, DXF'], ['maythu', 'bt', 'Máy thu GNSS RTK qua Bluetooth'], ['nenoff', 'banDo', 'Nền bản đồ offline'],
       ['hc', 'gps', 'Hiệu chỉnh GPS theo điểm đã biết'], ['dxf', 'xuat', 'Xuất DXF (thửa, hình vẽ, ghi chú, điểm đo)'],
       ['xuatghi', 'anh', 'Xuất ghi chú, hình vẽ kèm ảnh (ZIP)']
@@ -626,6 +636,7 @@
       var X = Math.max(a[0], a[1]), Y = Math.min(a[0], a[1]), p = [Y - g[0], X - g[1]];
       them('Tọa độ', { ic: 'toaDo', ten: 'X ' + f3(X) + '   Y ' + f3(Y), phu: 'Đi tới điểm này trên bản vẽ', lam: function () { V.den(p[0], p[1], Math.max(V.s, 5)); diemToaDo(p); } });
       them('Tọa độ', { ic: 'dan', ten: 'Dẫn tới điểm này', phu: 'Chỉ hướng và khoảng cách bằng GPS', lam: function () { batTimDiem(p, 'Điểm X ' + f3(X) + ' Y ' + f3(Y)); } });
+      them('Tọa độ', { ic: 'xe', ten: 'Dẫn đường tới điểm này', phu: 'Mở Google Maps', lam: function () { danDuong(p); } });
     }
     var m = /^(\d+)\s*[\/\-]\s*(\w+)$/.exec(q);
     V.goi.thua.forEach(function (t) {
@@ -696,7 +707,7 @@
     sheet({
       loai: 'thua', dau: dau, than: than, cao: false,
       nut: [['Dẫn đỉnh', function () { danDinh(t); }, '', 'dan'], ['Tọa độ', function () { datCao(!tc.cao); }, 'p', 'toaDo'], ['Chia sẻ', function () { chiaSeThua(t); }, 'p', 'chiaSe'],
-        ['Chép', function () { chep(vanBanThua(t)); }, 'p', 'chep'], ['Ghi chú', function () { moGhi({ x: t.x, y: t.y, t: tenThua(t).replace(' · ', ', ') + '\n', anh: [] }); }, 'p', 'ghi']],
+        ['Dẫn đường', function () { danDuong([t.x, t.y]); }, 'p', 'xe'], ['Ghi chú', function () { moGhi({ x: t.x, y: t.y, t: tenThua(t).replace(' · ', ', ') + '\n', anh: [] }); }, 'p', 'ghi']],
       sau: function (e) {
         e.querySelectorAll('tr[data-i]').forEach(function (tr) { tr.onclick = function () { danDinh(t, +tr.dataset.i); }; });
         $('bSao').onclick = function () { chep(txtThua(t)); };
@@ -804,8 +815,8 @@
   function diemToaDo(p) {
     tamDiem = p; V.ve();
     var g = goc(), X = f3(g[1] + p[1]), Y = f3(g[0] + p[0]);
-    var nut = [['Chép', function () { chep(X + '\t' + Y); }, 'p', 'chep'], ['Dẫn tới', function () { batTimDiem(p, 'Điểm X ' + X + ' Y ' + Y); }, '', 'dan'], ['Ghi chú', function () { moGhi({ x: p[0], y: p[1], anh: [] }); }, 'p', 'ghi']];
-    if (cheDo === 'td') { var n = nutToaDo(); nut.push(n[0], n[2]); }
+    var nut = [['Chép', function () { chep(X + '\t' + Y); }, 'p', 'chep'], ['Dẫn tới', function () { batTimDiem(p, 'Điểm X ' + X + ' Y ' + Y); }, '', 'dan'], ['Dẫn đường', function () { danDuong(p); }, 'p', 'xe'], ['Ghi chú', function () { moGhi({ x: p[0], y: p[1], anh: [] }); }, 'p', 'ghi']];
+    if (cheDo === 'td') { var n = nutToaDo(); nut.push(n[2]); }
     sheet({ loai: 'diem', dau: '<div class="td1">Điểm đã chọn</div><div class="xy">X: ' + X + '<br>Y: ' + Y + '</div><div class="td2">' + latlon(p[0], p[1]) + ' (WGS-84)</div>', nut: nut });
   }
   function batDiem(x, y, px, py) {
@@ -876,11 +887,12 @@
     ghiDangSua = gc;
     var h = '<h3>Ghi chú</h3><div class="goi">' + XY(gc.x, gc.y) + '<br>' + latlon(gc.x, gc.y) + (gc.luc ? '<br>' + new Date(gc.luc).toLocaleString('vi-VN') : '') + '</div>' +
       '<label>Nội dung</label><textarea id="gND">' + esc(gc.t || '') + '</textarea><div class="anh" id="gAnh"></div>' +
-      '<div class="hang"><button class="n p" id="gChup">Thêm ảnh</button>' + (gc.id ? '<button class="n d" id="gXoa">Xóa</button>' : '') + '<button class="n p" id="gHuy">Hủy</button><button class="n" id="gLuu">Lưu</button></div>';
+      '<div class="hang"><button class="n p" id="gChup">Thêm ảnh</button>' + (gc.id ? '<button class="n p" id="gDuong">Dẫn đường</button><button class="n d" id="gXoa">Xóa</button>' : '') + '<button class="n p" id="gHuy">Hủy</button><button class="n" id="gLuu">Lưu</button></div>';
     hop(h, function () {
       veAnh();
       $('gChup').onclick = function () { $('fAnh').value = ''; $('fAnh').click(); };
       $('gHuy').onclick = function () { ghiDangSua = null; dong(); };
+      if ($('gDuong')) $('gDuong').onclick = function () { danDuong([gc.x, gc.y]); };
       if ($('gXoa')) $('gXoa').onclick = function () { if (!confirm('Xóa ghi chú này?')) return; Kho.xoa('ghi', gc.id).then(function () { dsGhi = dsGhi.filter(function (x) { return x.id !== gc.id; }); dong(); V.ve(); }); };
       $('gLuu').onclick = function () {
         gc.t = $('gND').value; gc.goi = G.id; if (!gc.luc) gc.luc = Date.now();
@@ -1253,7 +1265,7 @@
   function hienDiemDo(d) {
     var g = goc(), p = [d.Y - g[0], d.X - g[1]];
     sheet({ loai: 'dd', dau: '<div class="hang1"><div class="td1">Điểm ' + esc(d.so) + (d.ma ? ' · ' + esc(d.ma) : '') + '</div><div class="dtSo ' + (d.q === 4 ? 'tot' : d.q === 5 ? 'vua' : 'kem') + '">' + esc(d.nguon === 'bt' ? d.fix : 'GPS') + '<small>±' + fAcc(d.acc) + '</small></div></div><div class="td2 mot so">X ' + f3(d.X) + '  Y ' + f3(d.Y) + (d.H != null ? '  H ' + d.H.toFixed(2) : '') + '</div>',
-      nut: [['Dẫn tới', function () { batTimDiem(p, 'Điểm ' + d.so); }, '', 'dan'], ['Sửa', function () { suaDiem(d); }, 'p', 've'], ['Chép', function () { chep(d.so + '\t' + f3(d.X) + '\t' + f3(d.Y) + (d.H != null ? '\t' + d.H.toFixed(3) : '')); }, 'p', 'chep'], ['Danh sách', dsDiemMo, 'p', 'danhSach']] });
+      nut: [['Dẫn tới', function () { batTimDiem(p, 'Điểm ' + d.so); }, '', 'dan'], ['Dẫn đường', function () { danDuong(p); }, 'p', 'xe'], ['Sửa', function () { suaDiem(d); }, 'p', 've'], ['Chép', function () { chep(d.so + '\t' + f3(d.X) + '\t' + f3(d.Y) + (d.H != null ? '\t' + d.H.toFixed(3) : '')); }, 'p', 'chep'], ['Danh sách', dsDiemMo, 'p', 'danhSach']] });
   }
 
   // ---------- nen ban do offline ----------
@@ -1703,7 +1715,7 @@
   $('hopNen').querySelectorAll('[data-nen]').forEach(function (b) { b.onclick = function () { chonNen(b.dataset.nen); if (b.dataset.nen !== 'khong' && G && !G.ktt) tb('Bản vẽ chưa có kinh tuyến trục nên chưa hiện được nền'); }; });
   $('nenMo').oninput = function () { chinhMo(this.value); };
   function apNen() {
-    var c = cd(); V.nenSang = V.nen === 'duong' || (V.nen === 'khong' && !!c.sang);
+    var c = cd(); V.nenSang = V.nen === 'duong' || (V.nen === 'khong' ? !!c.sang : V.nenMo <= 0.6);
     $('hopNen').querySelectorAll('[data-nen]').forEach(function (b) { b.classList.toggle('bat', b.dataset.nen === V.nen); });
     $('nenMo').value = V.nenMo; $('nenMoV').textContent = Math.round(V.nenMo * 100) + '%'; $('nenMo').disabled = V.nen === 'khong';
     var off = V.goiNen.map(function (q) { return q.ten; }).join(', ');
@@ -1745,7 +1757,7 @@
     if (dk) {
       var pk = [dk.x - g0[0], dk.y - g0[1]];
       sheet({ loai: 'ds', dau: '<div class="td1">Điểm khống chế ' + esc(dk.ten) + '</div><div class="xy">X: ' + f3(dk.y) + '<br>Y: ' + f3(dk.x) + (dk.z != null ? '<br>Z: ' + dk.z : '') + '</div><div class="td2">' + esc(dk.tep || '') + '</div>',
-        nut: [['Dẫn tới', function () { batTimDiem(pk, 'Điểm ' + dk.ten); }, '', 'dan'], ['Hiệu chỉnh', function () { if (gpsId === null) batGps(); chayHieuChinh(pk); }, 'p', 'gps'], ['Chép', function () { chep(dk.ten + '\t' + f3(dk.y) + '\t' + f3(dk.x)); }, 'p', 'chep'], ['Xóa', function () { Kho.xoa('ds', dk.id).then(function () { dsDs = dsDs.filter(function (d) { return d !== dk; }); anThanh(); V.ve(); }); }, 'd', 'xoa']] });
+        nut: [['Dẫn tới', function () { batTimDiem(pk, 'Điểm ' + dk.ten); }, '', 'dan'], ['Dẫn đường', function () { danDuong(pk); }, 'p', 'xe'], ['Hiệu chỉnh', function () { if (gpsId === null) batGps(); chayHieuChinh(pk); }, 'p', 'gps'], ['Chép', function () { chep(dk.ten + '\t' + f3(dk.y) + '\t' + f3(dk.x)); }, 'p', 'chep'], ['Xóa', function () { Kho.xoa('ds', dk.id).then(function () { dsDs = dsDs.filter(function (d) { return d !== dk; }); anThanh(); V.ve(); }); }, 'd', 'xoa']] });
       return;
     }
     var hv = dsVe.find(function (d) { for (var i = 0; i < d.p.length; i += 2) if (Math.hypot(d.p[i] - x, d.p[i + 1] - y) < tol) return true; return false; });
@@ -1858,6 +1870,7 @@
     else if (m === 'txt') { if (canGoi()) { $('fTxt').value = ''; $('fTxt').click(); } }
     else if (m === 'toi') diToi();
     else if (m === 'timdiem') { if (canGoi()) nhapToaDo('Dẫn tới tọa độ', function (p) { batTimDiem(p, 'Điểm đã nhập'); }); }
+    else if (m === 'gmap') { if (canGoi()) { var tg = tamGoi(V.goi), gg = goc(); danDuong(tg && [tg[0] - gg[0], tg[1] - gg[1]]); } }
     else if (m === 'hc') { if (canGoi()) { hienTrang('pVe'); hieuChinh(); } }
     else if (m === 'dxf') xuatDxf();
     else if (m === 'xuatghi') xuatGhiChu();

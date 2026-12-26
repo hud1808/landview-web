@@ -223,7 +223,7 @@ var V = (function () {
     var cs = [[v[0], v[1]], [v[2], v[1]], [v[0], v[3]], [v[2], v[3]]].map(function (q) { return VN2000.vn2wgs(gx + q[0], gy + q[1], ktt); });
     var toiDa = Math.ceil(W * H * dpr * dpr / 65536 * 2.2) + 40, kq = [];
     function lopMang(tt) { var f = function (z, x, y, cx) { return tile(z, x, y, tt, cx); }; f.mang = true; return f; }
-    ctx.save(); ctx.globalAlpha = V.nenMo; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     if (off) {
       var zMax = -1, zMin = 99;
       V.goiNen.forEach(function (q) { zMax = Math.max(zMax, q.zMax); zMin = Math.min(zMin, q.zMin); });
@@ -324,6 +324,8 @@ var V = (function () {
     var nenMau = V.nen === 'khong' ? (V.nenSang ? '#FFFFFF' : ((V.goi && V.goi.cad && V.goi.cad.nen) || '#000000')) : (V.nen === 'duong' ? '#f2efe9' : '#1b1b1b');
     ctx.fillStyle = nenMau; ctx.fillRect(0, 0, cv.width, cv.height);
     veNen();
+    // do dam duoi 100%: phu trang len nen, net ban ve ve sau nen van ro
+    if (V.nen !== 'khong' && V.nenMo < 1) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = 'rgba(255,255,255,' + (1 - V.nenMo).toFixed(3) + ')'; ctx.fillRect(0, 0, cv.width, cv.height); }
     if (V.goi) {
       var v = vung();
       veNhom(v); veHatch(v);
