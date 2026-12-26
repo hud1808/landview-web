@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1f5fae">
+<meta name="color-scheme" content="light dark">
+<title>LandView</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="map">
+  <canvas id="cv"></canvas>
+  <div id="cross" class="an">+</div>
+
+  <div id="timBar">
+    <button id="bGoi" class="tb" title="Bản vẽ"><i data-ic="thuMuc"></i></button>
+    <button id="bTim" class="oTim" title="Tìm"><i data-ic="tim"></i><span id="timGoiY">Tìm thửa, tọa độ, ghi chú</span></button>
+    <button id="bNen" class="tb" title="Nền bản đồ và lớp"><i data-ic="lop"></i></button>
+  </div>
+  <div id="chips">
+    <div id="cheDoChip" class="chip an"><span id="cheDoTen"></span><button id="cheDoTat" title="Thoát"><i data-ic="dong"></i></button></div>
+    <div id="toaDo" class="chip mono an"></div>
+  </div>
+  <div id="gpsChip" class="chip an"></div>
+
+  <div id="hopNen" class="an">
+    <div class="hn">Nền bản đồ</div>
+    <div class="luoiNen">
+      <button class="nenChon" data-nen="khong"><i class="nk"></i><span>Không nền</span></button>
+      <button class="nenChon" data-nen="ve_tinh"><i class="nv"></i><span>Vệ tinh</span></button>
+      <button class="nenChon" data-nen="lai"><i class="nl"></i><span>Vệ tinh, tên đường</span></button>
+      <button class="nenChon" data-nen="duong"><i class="nd"></i><span>Bản đồ đường</span></button>
+      <button class="nenChon" data-nen="offline"><i class="no"></i><span>Nền offline</span></button>
+      <button class="nenChon" id="bTaiNen"><i class="ntai"></i><span>Tải, nhập nền</span></button>
+    </div>
+    <div class="hn2"><span>Độ đậm nền</span><b id="nenMoV"></b></div>
+    <input id="nenMo" type="range" min="0.2" max="1" step="0.05">
+    <label class="sw"><span>Hiện chữ trên bản vẽ</span><input type="checkbox" id="qChu"><i></i></label>
+    <label class="sw"><span>Chế độ ngoài trời</span><input type="checkbox" id="qNgoai"><i></i></label>
+    <button id="bLop" class="nutRong"><i data-ic="lop"></i><span>Lớp của bản vẽ</span><b id="soLop"></b></button>
+    <div class="hn3" id="nenBq">Ảnh, bản đồ © Google</div>
+  </div>
+
+  <div id="cumPhai">
+    <button id="bToan" class="tron" title="Xem toàn bản vẽ"><i data-ic="toan"></i></button>
+    <button id="bGps" class="tron lon" title="Vị trí của tôi"><i data-ic="gps"></i></button>
+  </div>
+
+  <div id="thanhCong">
+    <div id="tay"><b></b></div>
+    <div id="tcDau">
+      <div id="tcNoiDung"></div>
+      <button id="tcDong" title="Đóng"><i data-ic="dong"></i></button>
+    </div>
+    <div id="tcNut"></div>
+    <div id="tcThan"></div>
+  </div>
+</div>
+
+<section id="pGoi" class="trang an">
+  <div class="tdTrang"><h1>Bản vẽ</h1><p id="goiPhu"></p></div>
+  <div id="goiDang"></div>
+  <div class="luoiLenh">
+    <button class="lenhLon chinh" data-m="mo"><i data-ic="tep"></i><span>Mở file</span><small>DGN, DWG</small></button>
+    <button class="lenhLon" data-m="moi"><i data-ic="them"></i><span>Bản vẽ trống</span><small>Vẽ trên nền ảnh</small></button>
+    <button class="lenhLon" data-m="kml"><i data-ic="banDo"></i><span>Lớp KML</span><small>KML, KMZ</small></button>
+    <button class="lenhLon" data-m="txt"><i data-ic="dan"></i><span>Điểm khống chế</span><small>TXT, CSV</small></button>
+  </div>
+  <div class="mucDe"><span>Gần đây</span><input id="locGoi" type="search" placeholder="Lọc theo tên" class="an"></div>
+  <ul class="ds" id="dsGoi"></ul>
+</section>
+
+<section id="pGhi" class="trang an">
+  <div class="tdTrang"><h1>Ghi chú</h1><p id="ghiPhu"></p></div>
+  <ul class="ds" id="dsGhiCh"></ul>
+  <div class="the">
+    <button class="dong" data-m="xuatghi"><i data-ic="xuat"></i>Xuất ghi chú, hình vẽ kèm ảnh (ZIP: DXF, CSV, ảnh)</button>
+  </div>
+</section>
+
+<section id="pCai" class="trang an">
+  <div class="tdTrang"><h1>Cài đặt</h1></div>
+  <div class="mucDe"><span>Hiển thị</span></div>
+  <div class="the">
+    <div class="hangCai"><span>Giao diện</span>
+      <div class="doan" id="cGd"><button data-gd="tu">Tự động</button><button data-gd="sang">Sáng</button><button data-gd="toi">Tối</button></div>
+    </div>
+    <label class="sw"><span>Chế độ ngoài trời<small>Chữ to, nét đậm, tương phản cao khi trời nắng</small></span><input type="checkbox" id="cNgoai"><i></i></label>
+    <label class="sw"><span>Rung khi bắt điểm<small>Rung nhẹ khi điểm đo bắt vào đỉnh, khi tới điểm cần tìm</small></span><input type="checkbox" id="cRung"><i></i></label>
+    <label class="sw"><span>Giữ màn hình luôn sáng</span><input type="checkbox" id="cThuc"><i></i></label>
+  </div>
+  <div class="mucDe"><span>Nền bản đồ</span></div>
+  <div class="the">
+    <select id="cNen"><option value="khong">Không có nền</option><option value="ve_tinh">Ảnh vệ tinh</option><option value="lai">Vệ tinh có tên đường</option><option value="duong">Bản đồ đường</option><option value="offline">Nền offline đã tải</option></select>
+    <label class="nho">Độ đậm nền: <span id="cMoV"></span></label>
+    <input id="cMo" type="range" min="0.2" max="1" step="0.05">
+    <label class="sw"><span>Nền trắng khi không có nền bản đồ</span><input type="checkbox" id="cSang"><i></i></label>
+    <button class="dong" data-m="nenoff"><i data-ic="banDo"></i>Nền bản đồ offline<b id="cOff" class="phu"></b></button>
+  </div>
+  <div class="mucDe"><span>GPS</span></div>
+  <div class="the">
+    <div class="hangCai"><span>Nguồn vị trí</span>
+      <div class="doan" id="cNguon"><button data-ng="dt">Điện thoại</button><button data-ng="bt">Máy thu RTK</button></div>
+    </div>
+    <button class="dong" data-m="maythu"><i data-ic="bt"></i>Máy thu GNSS Bluetooth<b id="cMay" class="phu"></b></button>
+    <button class="dong" data-m="diem"><i data-ic="danhSach"></i>Điểm đo hiện trường</button>
+    <button class="dong" data-m="hc"><i data-ic="gps"></i>Hiệu chỉnh GPS theo điểm đã biết</button>
+  </div>
+  <div class="mucDe"><span>Ứng dụng</span></div>
+  <div class="the">
+    <p><b>LandView <span id="phienBan"></span></b><br>Xem bản vẽ địa chính DGN (MicroStation V7, V8) và DWG trên điện thoại, hệ VN-2000, nền ảnh vệ tinh và nền offline, đo, vẽ, ghi chú có ảnh, dẫn điểm bằng GPS, ghi điểm bằng máy thu RTK qua Bluetooth.</p>
+    <p class="goi">Dữ liệu chỉ lưu trên máy này. Bộ đọc DWG dùng thư viện LibreDWG (giấy phép GPL-3.0).</p>
+  </div>
+</section>
+
+<section id="timKhung" class="an">
+  <div id="timDau">
+    <button id="kDong" class="tb" title="Quay lại"><i data-ic="sau"></i></button>
+    <input id="kTu" type="search" autocomplete="off" placeholder="Số thửa, tờ/thửa, loại đất, X Y, chữ">
+  </div>
+  <div id="timGoiY2" class="goi">Ví dụ: <b>125</b> (thửa), <b>28/125</b> (tờ/thửa), <b>ONT</b> (loại đất), <b>2336100 592600</b> (tọa độ X Y)</div>
+  <ul class="ds" id="kKq"></ul>
+</section>
+
+<nav id="nav">
+  <button id="nGoi" data-trang="pGoi"><i data-ic="thuMuc"></i><span>Bản vẽ</span></button>
+  <button id="nVe" data-trang="pVe" class="bat"><i data-ic="banDo"></i><span>Bản đồ</span></button>
+  <button id="nGhi" data-trang="pGhi"><i data-ic="ghi"></i><span>Ghi chú</span></button>
+  <button id="nCai" data-trang="pCai"><i data-ic="caiDat"></i><span>Cài đặt</span></button>
+</nav>
+
+<div id="tt" class="an"></div>
+<div id="nen" class="an"></div>
+<div id="hop" class="an"><div id="hopND"></div></div>
+
+<input type="file" id="fMo" class="an" accept=".dgn,.dwg,.kml,.kmz,.txt,.csv,.mbtiles">
+<input type="file" id="fNen" class="an" accept=".mbtiles,.zip">
+<input type="file" id="fKml" class="an" accept=".kml,.kmz">
+<input type="file" id="fTxt" class="an" accept=".txt,.csv">
+<input type="file" id="fAnh" class="an" accept="image/*" capture="environment" multiple>
+
+<script src="js/vn2000.js"></script>
+<script src="js/lvb.js"></script>
+<script src="js/dgn-core.js"></script>
+<script src="js/store.js"></script>
+<script src="js/view.js"></script>
+<script src="js/nmea.js"></script>
+<script src="js/goinen.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
