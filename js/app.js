@@ -374,7 +374,10 @@
         var dangMo = G && G.id === rec.id;
         p.thua = t.thua;
         if (dangMo && V.goi === p) V.ve();
-        return chotKtt(o, p).then(function (g) {
+        // luu thua truoc khi cho GPS: dong trang giua chung van con thua
+        rec.b = LVB.sua(rec.b, null, t.thua); rec.kich = rec.b.length;
+        jset('hd_tt', rec.id, p.thua.length);
+        return Kho.luu('goi', rec).then(function () { return chotKtt(o, p); }).then(function (g) {
           if (g) { p.ktt = g; rec.ktt = g; }
           rec.nguonKtt = o.nguonKtt || '';
           rec.b = LVB.sua(rec.b, g ? { ktt: g } : null, t.thua); rec.kich = rec.b.length;

@@ -1,9 +1,9 @@
 // Service worker: luu san giao dien de dung khi mat mang. Anh nen ban do khong luu.
-var BAN = 'landview-2.3.0';
+var BAN = 'landview-2.3.0-1';
 var VO = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/vn2000.js', 'js/lvb.js', 'js/dgn-core.js', 'js/dwg-core.js', 'js/store.js', 'js/view.js', 'js/nmea.js', 'js/goinen.js', 'js/app.js', 'js/dgn-worker.js', 'js/dwg-worker.js'];
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(BAN).then(function (c) { return c.addAll(VO); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(BAN).then(function (c) { return c.addAll(VO.map(function (u) { return new Request(u, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== BAN; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); }));
