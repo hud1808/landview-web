@@ -11,6 +11,8 @@ function CongCuVe(A) {
   function luuCs(k, v) { var c = cs(); c[k] = v; A.luuCd('ve', c); }
   function kieuBat() { var b = cs().bat || {}, r = {}; BAT.forEach(function (x) { r[x[0]] = b[x[0]] !== false; }); return r; }
   function hienKt() { return cs().kt !== false; }
+  // trong tam vung de dat chu; hinh lom ma trong tam roi ra ngoai thi lay giua khung
+  function tamVung(p) { var b = V.bb(p), a = 0, x = 0, y = 0, n = p.length, ox = p[0], oy = p[1]; for (var i = 0; i < n; i += 2) { var j = (i + 2) % n, k = (p[i] - ox) * (p[j + 1] - oy) - (p[j] - ox) * (p[i + 1] - oy); a += k; x += (p[i] + p[j] - 2 * ox) * k; y += (p[i + 1] + p[j + 1] - 2 * oy) * k; } if (Math.abs(a) > 1e-9) { x = ox + x / 3 / a; y = oy + y / 3 / a; if (H.trong(p, x, y)) return [x, y]; } return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; }
   function ve() { V.ve(); }
   function m2(v) { return A.so(v, 2) + ' m²'; }
   function m1(v) { return A.so(v, 2) + ' m'; }
@@ -316,11 +318,11 @@ function CongCuVe(A) {
   C.ve = function (c, nhan) {
     var ds = A.ds(), kt = hienKt(), W = V.kichThuoc();
     function duong(p, dong) { c.beginPath(); for (var i = 0; i < p.length; i += 2) { var q = V.toScr(p[i], p[i + 1]); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); } if (dong) c.closePath(); }
-    function dai(s, mau, tien) {
+    function dai(s, mau, cao) {
       var a = V.toScr(s[0], s[1]), b = V.toScr(s[2], s[3]), l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 44) return;
       var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (mx < -60 || my < -60 || mx > W[0] + 60 || my > W[1] + 60) return;
       var g = Math.atan2(b[1] - a[1], b[0] - a[0]); if (g > Math.PI / 2) g -= Math.PI; if (g < -Math.PI / 2) g += Math.PI;
-      c.save(); c.translate(mx, my); c.rotate(g); c.textAlign = 'center'; nhan((tien || '') + A.so(Math.hypot(s[2] - s[0], s[3] - s[1]), 2), 0, -5, mau); c.restore(); c.textAlign = 'left';
+      c.save(); c.translate(mx, my); c.rotate(g); c.textAlign = 'center'; nhan(A.so(Math.hypot(s[2] - s[0], s[3] - s[1]), 2), 0, cao || -5, mau); c.restore(); c.textAlign = 'left';
     }
     ds.forEach(function (d) {
       var sua = S && S.d === d; c.strokeStyle = d.c; c.fillStyle = d.c; c.lineWidth = sua ? 3.5 : 2.5;
@@ -333,10 +335,10 @@ function CongCuVe(A) {
         if (kt && d.r * V.s > 40) nhan('R ' + A.so(d.r, 2), o[0] + 6, o[1] - 6, '#7dffb0');
       } else {
         duong(d.p, d.dong); if (d.dong) { c.globalAlpha = 0.18; c.fill(); c.globalAlpha = 1; } c.stroke();
-        if (kt && d.p.length <= 200) H.doanCua(d.p, d.dong).forEach(function (s) { dai(s, '#7dffb0'); });
+        if (kt && d.p.length <= 200) H.doanCua(d.p, d.dong).forEach(function (s) { dai(s, '#7dffb0', sua ? -13 : 0); });
       }
       if (d.dong || d.ten) {
-        var k = V.bb(d.p), rong = (k[2] - k[0]) * V.s, gi = V.toScr((k[0] + k[2]) / 2, (k[1] + k[3]) / 2);
+        var k = V.bb(d.p), rong = (k[2] - k[0]) * V.s, gt = d.dong ? tamVung(d.p) : [(k[0] + k[2]) / 2, (k[1] + k[3]) / 2], gi = V.toScr(gt[0], gt[1]);
         if (d.loai === 'tron') gi[1] += 16;
         if (rong > 60 || d.loai) { c.textAlign = 'center'; if (d.ten) nhan(d.ten, gi[0], gi[1] - 2, '#fff'); if (d.dong && kt && rong > 70) nhan(m2(A.dienTich(d.p)), gi[0], gi[1] + (d.ten ? 14 : 4), '#ffd800'); c.textAlign = 'left'; }
       }

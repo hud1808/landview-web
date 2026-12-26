@@ -1,7 +1,7 @@
 // LandView 2.2 - giao dien chinh
 (function () {
   'use strict';
-  var PHIEN_BAN = '2.5.0';
+  var PHIEN_BAN = '2.5.1';
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function so(x, d) { return (+x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
