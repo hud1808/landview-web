@@ -1,7 +1,7 @@
 // LandView 2.2 - giao dien chinh
 (function () {
   'use strict';
-  var PHIEN_BAN = '2.7.0';
+  var PHIEN_BAN = '2.7.1';
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function so(x, d) { return (+x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
@@ -1951,9 +1951,10 @@
     });
     CV.ve(c, nhan);
     if (dtChon && !V.lopAn[dtChon.l] && (dtChon.md || 0) === V.model) {
-      var net = dtChon.k === 't' ? [CHON.khungChu(dtChon, 2 / V.s)] : dtChon.k === 'a' ? [[dtChon._b[0], dtChon._b[1], dtChon._b[2], dtChon._b[1], dtChon._b[2], dtChon._b[3], dtChon._b[0], dtChon._b[3]]] : CHON.vong(dtChon), kin = dtChon.k === 't' || dtChon.k === 'a' || CHON.kin(dtChon);
+      var net = dtChon.k === 't' ? [CHON.khungChu(dtChon, 4 / V.s)] : dtChon.k === 'a' ? [[dtChon._b[0], dtChon._b[1], dtChon._b[2], dtChon._b[1], dtChon._b[2], dtChon._b[3], dtChon._b[0], dtChon._b[3]]] : CHON.vong(dtChon), kin = dtChon.k === 't' || dtChon.k === 'a' || CHON.kin(dtChon);
       c.lineJoin = 'round'; c.lineCap = 'round';
-      [['rgba(0,0,0,.55)', 7], ['#00e5ff', 3.5]].forEach(function (m) { c.strokeStyle = m[0]; c.lineWidth = m[1]; net.forEach(function (q) { duong(q, kin); c.stroke(); }); });
+      (dtChon.k === 't' ? [['rgba(0,0,0,.55)', 3.5], ['#00e5ff', 2]] : [['rgba(0,0,0,.55)', 7], ['#00e5ff', 3.5]]).forEach(function (m) { c.strokeStyle = m[0]; c.lineWidth = m[1]; net.forEach(function (q) { duong(q, kin); c.stroke(); }); });
+      if (dtChon.k === 't') { c.globalAlpha = 0.18; c.fillStyle = '#00e5ff'; duong(net[0], true); c.fill(); c.globalAlpha = 1; }
       if (dtChon.k !== 'a' && net.length === 1 && net[0].length <= 80 && dtChon.k !== 't') { c.fillStyle = '#ffd800'; for (var u = 0; u < net[0].length; u += 2) { var qu = V.toScr(net[0][u], net[0][u + 1]); c.fillRect(qu[0] - 3, qu[1] - 3, 6, 6); } }
     }
     if (thuaChon) {
