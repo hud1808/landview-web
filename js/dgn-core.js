@@ -359,7 +359,10 @@ var DGN = (function () {
   function inVN(x, y) { return x > 100000 && x < 1000000 && y > 500000 && y < 2700000; }
 
   // ---------------------------------------------------------- V8 -> doi tuong
+  // loai doi tuong co hinh nhung chua ve duoc
+  var CHUA_VE = { 11: 'CURVE', 13: 'CONIC', 18: '3DSURF', 19: '3DSOLID', 23: '3DSURF', 27: 'BSPLINE', 24: '3DSURF', 36: 'MLINE', 87: 'IMAGE', 90: 'IMAGE', 94: 'IMAGE' };
   function convertV8(D, o) {
+    var bo = o._bo || (o._bo = {});
     var out = [], lvNames = o._lt, lvIdx = o._lc, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, nOut = 0, he = o.heSo || 1;
     var COL = (D.colors || DEF_COLORS).slice(), is3D = !!o.la3D;
     if (D.bg && lum(D.bg) > 0.6) COL = COL.map(function (m) { return lum(m) > 0.92 ? '#000000' : m; });
@@ -613,7 +616,7 @@ var DGN = (function () {
             for (var qq = k + 2; qq + 8 <= Math.min(e.length, k + 40); qq++) { var id2 = v.getUint32(qq, true) + v.getUint32(qq + 4, true) * 4294967296; if (id2 && D.scId[id2]) { df = D.scId[id2]; break; } }
           }
           if (!df) { var tn2 = linkName(e); if (tn2) df = D.scName[tn2]; }
-          if (df) drawCell(df, M, O, ob);
+          if (df) drawCell(df, M, O, ob); else bo.BLOCK_THIEU = (bo.BLOCK_THIEU || 0) + 1;
         } else if (t === 37 && e.length >= 324) {
           if (!(v.getUint16(210, true) & 1)) continue;
           var tl = v.getUint32(312, true), ts = '';
@@ -645,7 +648,7 @@ var DGN = (function () {
           var LL = T0.L / uor * he, HH = T0.H / uor * he;
           if (LL > 0 && LL < 1e5) ob.L = +LL.toFixed(3);
           anchorText(add, ob, X(T0.tx), Y(T0.ty), T0.ga, T0.j, LL > 0 && LL < 1e5 ? LL : T0.s.length * h * 0.6, HH > 0 && HH < 1e4 ? HH : h);
-        }
+        } else if (CHUA_VE[t]) bo[CHUA_VE[t]] = (bo[CHUA_VE[t]] || 0) + 1;
       } catch (ex) { }
       if (i % 5000 === 4999) bao('tien', { n: i + 1, N: D.G.length });
     }
@@ -756,7 +759,7 @@ var DGN = (function () {
     function P2(xr, yr) { if (!TF) return [X(xr), Y(yr)]; return [X(TF.o[0] + TF.m[0] * xr + TF.m[1] * yr), Y(TF.o[1] + TF.m[2] * xr + TF.m[3] * yr)]; }
     function name7(e) { var s = ''; for (var q = 164; q < 176 && q < e.length && e[q]; q++) s += String.fromCharCode(e[q]); return s; }
     function draw(e, t) {
-      if ([3, 4, 6, 11, 15, 16, 17].indexOf(t) < 0) return;
+      if ([3, 4, 6, 11, 15, 16, 17].indexOf(t) < 0) { var cv = t === 33 ? 'DIM' : t === 11 ? 0 : CHUA_VE[t]; if (cv) o._bo[cv] = (o._bo[cv] || 0) + 1; return; }
       var co = e[35], st = e[34] & 7, wt = e[34] >> 3;
       var ob = { l: lvl(e[0] & 0x3f), c: COL[co] || '#FFFFFF', w: wt };
       if (STYLE[st]) ob.ls = STYLE[st];
@@ -828,7 +831,7 @@ var DGN = (function () {
       if (defName !== null && (e[0] & 0x80)) { DEF[defName].push(e); continue; }
       defName = null;
       if (t === 35 && e.length >= 176) {
-        var dn = DEF[name7(e)]; if (!dn) continue;
+        var dn = DEF[name7(e)]; if (!dn) { o._bo.BLOCK_THIEU = (o._bo.BLOCK_THIEU || 0) + 1; continue; }
         var m7 = [vaxD(e, 76), vaxD(e, 84), vaxD(e, 92), vaxD(e, 100)], dv7 = new DataView(e.buffer, e.byteOffset, e.byteLength);
         if (!m7.every(isFinite)) continue;
         TF = { m: m7, o: [dv7.getInt32(148, true), dv7.getInt32(152, true)], s: Math.sqrt(Math.abs(m7[0] * m7[3] - m7[1] * m7[2])) || 1, g: Math.atan2(m7[2], m7[0]) };
@@ -1046,7 +1049,7 @@ var DGN = (function () {
   // chuyen toan bo (model chinh + model phu) -> doi tuong (chua thua)
   function chuyenNet(D, o) {
     o = Object.assign({}, o);
-    o.la3D = D.is3D;
+    o.la3D = D.is3D; o._bo = {};
     var kq;
     if (D.v7) kq = convertV7(D, o);
     else {
@@ -1084,6 +1087,7 @@ var DGN = (function () {
       if (kq.mds.length < 2) delete kq.mds;
       kq.lop = o._lt;
     }
+    if (Object.keys(o._bo).length) kq.bo = o._bo;
     kq.o = o;
     return kq;
   }
@@ -1100,6 +1104,7 @@ var DGN = (function () {
     var h = { dinhDang: 'HDG1', ten: o.ten || '', nguon: o.nguon || '', tu: o.tu || 'dgn', ktt: +o.ktt || 0, duAn: '', diaDiem: '', taoLuc: ngayNay(), phienBanTool: 'app ' + (o.app || ''),
       goc: [g[0], g[1]], cad: kq.gocF ? { nen: kq.nen, gocF: kq.gocF } : { nen: kq.nen } };
     if (kq.mds) h.mds = kq.mds;
+    if (kq.bo) h.bo = kq.bo;
     h.lop = kq.lop;
     return h;
   }

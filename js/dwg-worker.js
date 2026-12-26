@@ -1,25 +1,18 @@
-// Worker doc DWG (tra net ve truoc, thua sau) (AutoCAD R13 - 2018) bang thu vien libredwg-web (GPL-3.0)
-importScripts('lvb.js', 'dgn-core.js', 'dwg-core.js');
-var DB = null, LIB = null;
+// Worker doc DWG (AutoCAD R13 - 2018) bang thu vien libredwg-web (GPL-3.0): tra net ve truoc, thua sau.
+// {k:'san'}: nap san thu vien khi may ranh, de luc mo file khong phai cho
+importScripts('lvb.js', 'dgn-core.js', 'dwg-lib.js', 'dwg-core.js');
+var DB = null, GOC = new URL('../vendor/', self.location.href).href;
 function bao(k, o) { o = o || {}; o.k = k; self.postMessage(o); }
 function gui(k, o) { o.k = k; if (o.b) self.postMessage(o, [o.b.buffer]); else self.postMessage(o); }
-function lib() {
-  if (LIB) return Promise.resolve(LIB);
-  bao('tt', { s: 'Đang nạp bộ đọc DWG (lần đầu hơi lâu)...' });
-  var base = new URL('../vendor/', self.location.href).href;
-  return import(base + 'libredwg/libredwg-web.js').then(function (M) {
-    return M.LibreDwg.create(base + 'wasm').then(function (l) { LIB = { l: l, T: M.Dwg_File_Type }; return LIB; });
-  });
-}
 self.onmessage = function (ev) {
   var m = ev.data;
+  if (m.k === 'san') { DWGL.nap(GOC).then(function () { bao('san-sang'); }).catch(function () { }); return; }
   if (m.k === 'doc') {
     DB = null;
-    lib().then(function (L) {
+    if (!DWGL.san()) bao('tt', { s: 'Đang nạp bộ đọc DWG (lần đầu hơi lâu)...' });
+    DWGL.nap(GOC).then(function (L) {
       bao('tt', { s: 'Đang đọc ' + (m.ten || 'file') + '...' });
-      var dwg = L.l.dwg_read_data(m.buf, L.T.DWG);
-      if (!dwg) throw new Error('file hỏng hoặc phiên bản DWG chưa hỗ trợ');
-      DB = L.l.convert(dwg); L.l.dwg_free(dwg);
+      DB = DWGL.doc(L, m.buf);
       bao('xong-doc', { tt: DWGC.info(DB) });
     }).catch(function (e) { bao('loi', { s: 'Không đọc được file DWG: ' + (e && e.message || e) }); });
   } else if (m.k === 'chuyen') {

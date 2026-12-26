@@ -1,7 +1,7 @@
 // LandView 2.2 - giao dien chinh
 (function () {
   'use strict';
-  var PHIEN_BAN = '2.3.2';
+  var PHIEN_BAN = '2.4.0';
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function so(x, d) { return (+x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
@@ -233,11 +233,23 @@
   }
 
   // ---------- mo file ----------
-  var worker = null;
+  var worker = null, wDwg = null, banDwg = false;
+  // bam Mo file: ai tung mo DWG thi khoi dong san bo doc trong luc chon file
+  function lamNong() {
+    if (wDwg || !localStorage.getItem('hd_dwg')) return;
+    try { wDwg = new Worker('js/dwg-worker.js'); wDwg.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); if (wDwg && !banDwg) { wDwg.terminate(); wDwg = null; } }; wDwg.postMessage({ k: 'san' }); } catch (e) { wDwg = null; }
+  }
   function chayWorker(file, loai) {
-    var url = loai === 'dwg' ? 'js/dwg-worker.js' : 'js/dgn-worker.js';
-    if (worker) worker.terminate();
-    try { worker = new Worker(url); } catch (e) { worker = boChayTrang(loai); }
+    if (loai === 'dwg') localStorage.setItem('hd_dwg', '1');
+    if (worker && (worker !== wDwg || banDwg)) { worker.terminate(); if (worker === wDwg) wDwg = null; }
+    if (loai === 'dwg' && wDwg) worker = wDwg;
+    else {
+      try { worker = new Worker(loai === 'dwg' ? 'js/dwg-worker.js' : 'js/dgn-worker.js'); } catch (e) { worker = boChayTrang(loai); }
+      if (loai === 'dwg' && !worker.trongTrang) wDwg = worker;
+    }
+    var w0 = worker; banDwg = loai === 'dwg';
+    // xong viec: giu bo doc DWG cho file sau, tru khi loi hoac file qua lon (bo nho da phinh)
+    function xongViec(bo) { if (w0 !== wDwg) return; banDwg = false; if (bo) { w0.terminate(); wDwg = null; if (worker === w0) worker = null; } }
     var daNhan = false, buf0 = null;
     return file.arrayBuffer().then(function (buf) {
       return new Promise(function (ok, loi) {
@@ -247,20 +259,20 @@
           var m = ev.data; daNhan = true;
           if (m.k === 'tt') tb(m.s, 0);
           else if (m.k === 'tien') tb('Đang chuyển ' + Math.round(m.n / Math.max(1, m.N) * 100) + '%', 0);
-          else if (m.k === 'loi') { tbTat(); loi(new Error(m.s)); loiThua(new Error(m.s)); }
+          else if (m.k === 'loi') { tbTat(); loi(new Error(m.s)); loiThua(new Error(m.s)); xongViec(true); }
           else if (m.k === 'xong-doc') { tbTat(); thongTin = m.tt; tuyChonTuDong(file.name, m.tt).then(function (o) { chon = o; tb('Đang chuyển bản vẽ...', 0); worker.postMessage({ k: 'chuyen', o: o }); }); }
           else if (m.k === 'net') { ok({ b: m.b, soDT: m.soDT, nNgoai: m.nNgoai, tt: thongTin, o: chon, thua: hua }); }
-          else if (m.k === 'thua') { xongThua({ thua: m.thua || [], soThua: m.soThua || 0 }); }
+          else if (m.k === 'thua') { xongThua({ thua: m.thua || [], soThua: m.soThua || 0 }); xongViec(file.size > 15e6); }
         };
         var nhan = worker.onmessage;
         worker.onerror = function (e) {
           if (!daNhan && !worker.trongTrang) {
             // trinh duyet khong chay duoc worker: chuyen ngay tren trang
             if (e && e.preventDefault) e.preventDefault();
-            worker = boChayTrang(loai); worker.onmessage = nhan; worker.postMessage({ k: 'doc', buf: buf0, ten: file.name });
+            xongViec(true); worker = boChayTrang(loai); worker.onmessage = nhan; worker.postMessage({ k: 'doc', buf: buf0, ten: file.name });
             return;
           }
-          tbTat(); loi(new Error((e && e.message) || 'Lỗi bộ đọc'));
+          tbTat(); xongViec(true); loi(new Error((e && e.message) || 'Lỗi bộ đọc'));
         };
         buf0 = buf.slice(0);
         worker.postMessage({ k: 'doc', buf: buf, ten: file.name }, [buf]);
@@ -276,9 +288,8 @@
       if (loai !== 'dwg') return Promise.resolve();
       if (LIB) return Promise.resolve();
       bao('tt', { s: 'Đang nạp bộ đọc DWG...' });
-      return (window.DWGC ? Promise.resolve() : napScript('js/dwg-core.js')).then(function () {
-        var base = new URL('vendor/', location.href).href;
-        return import(base + 'libredwg/libredwg-web.js').then(function (M) { return M.LibreDwg.create(base + 'wasm').then(function (l) { LIB = { l: l, T: M.Dwg_File_Type }; }); });
+      return (window.DWGC ? Promise.resolve() : napScript('js/dwg-lib.js').then(function () { return napScript('js/dwg-core.js'); })).then(function () {
+        return window.DWGL.nap(new URL('vendor/', location.href).href).then(function (L) { LIB = L; });
       });
     }
     me.postMessage = function (m) {
@@ -286,7 +297,7 @@
         try {
           if (m.k === 'doc') {
             chuan().then(function () {
-              if (loai === 'dwg') { var dwg = LIB.l.dwg_read_data(m.buf, LIB.T.DWG); if (!dwg) throw new Error('file hỏng hoặc phiên bản chưa hỗ trợ'); D = LIB.l.convert(dwg); LIB.l.dwg_free(dwg); bao('xong-doc', { tt: window.DWGC.info(D) }); }
+              if (loai === 'dwg') { D = window.DWGL.doc(LIB, m.buf); bao('xong-doc', { tt: window.DWGC.info(D) }); }
               else { DGN.setReporter(bao); return DGN.readDgn(m.buf).then(function (d) { D = d; bao('xong-doc', { tt: DGN.info(d) }); }); }
             }).catch(function (e) { bao('loi', { s: 'Không đọc được file: ' + (e && e.message || e) }); });
           } else if (m.k === 'chuyen') {
@@ -396,11 +407,17 @@
           jset('hd_tt', rec.id, p.thua.length);
           if (G && G.id === rec.id) { G = rec; V.ve(); if (trang === 'pGoi') dsGoi(); }
           tb('Đã mở ' + so(kq.soDT, 0) + ' đối tượng, ' + (t.soThua || 0) + ' thửa. KTT ' + chuKtt(p.ktt) + ' ' + (NGUON_KTT[o.nguonKtt] || '') +
-            (o.nguonKtt === 'file' ? '' : ', sai thì đổi ở Thông tin bản vẽ') + (kq.nNgoai ? '. Có ' + kq.nNgoai + ' đối tượng nằm ngoài vùng VN-2000' : ''), o.nguonKtt === 'file' ? 4000 : 6000);
+            (o.nguonKtt === 'file' ? '' : ', sai thì đổi ở Thông tin bản vẽ') + (kq.nNgoai ? '. Có ' + kq.nNgoai + ' đối tượng nằm ngoài vùng VN-2000' : '') + (demBo(p.bo) ? '. ' + so(demBo(p.bo), 0) + ' đối tượng chưa hiện được, xem ở Thông tin bản vẽ' : ''), o.nguonKtt === 'file' ? 4000 : 6000);
         });
       });
     }).catch(function (e) { tb(e.message, 5000); });
   }
+  // doi tuong trong file ma app chua ve duoc
+  var TEN_BO = { DIM: 'kích thước', CURVE: 'đường cong', CONIC: 'đường cong conic', BSPLINE: 'đường B-spline', SPLINE: 'đường spline', MLINE: 'đường nhiều nét (multiline)', '3DSURF': 'mặt 3D', '3DSOLID': 'khối 3D', '3DFACE': 'mặt 3D (3DFACE)',
+    REGION: 'miền (region)', BODY: 'khối (body)', POLYLINE_PFACE: 'lưới đa diện', POLYLINE_MESH: 'lưới 3D', IMAGE: 'ảnh đính kèm', OLEFRAME: 'bảng hoặc ảnh nhúng (OLE)', OLE2FRAME: 'bảng hoặc ảnh nhúng (OLE)', TABLE: 'bảng (table)', MULTILEADER: 'chú dẫn (multileader)',
+    TOLERANCE: 'ký hiệu dung sai', RAY: 'đường dựng (ray)', XLINE: 'đường dựng (xline)', SHAPE: 'ký hiệu shape', BLOCK_THIEU: 'block hoặc cell không có định nghĩa', CHU_LAT: 'chữ bị lật gương', UNKNOWN: 'loại lạ', PROXY: 'đối tượng của phần mềm khác', ACAD_PROXY_ENTITY: 'đối tượng của phần mềm khác', POINT: 'điểm (point)' };
+  function demBo(b) { var n = 0; Object.keys(b || {}).forEach(function (k) { if (k !== 'POINT') n += b[k]; }); return n; }
+  function chuBo(b) { return Object.keys(b || {}).sort(function (m, n) { return b[n] - b[m]; }).map(function (k) { return b[k] + ' ' + (TEN_BO[k] || k); }).join(', '); }
   function luuGoi(ten, u, p, them) {
     var rec = Object.assign({ id: Kho.id(), ten: ten, ngay: Date.now(), b: u, kich: u.length, ktt: p.ktt, tu: p.tu }, them || {});
     return Kho.luu('goi', rec).then(function () { return moGoi(rec, p); }).then(function () { return rec; });
@@ -549,6 +566,7 @@
       '<div class="hang" style="justify-content:flex-start"><button class="n p" id="sgGps">Chọn theo vị trí GPS</button></div>' +
       (laCad ? '<label>Đơn vị bản vẽ gốc</label><select id="sgDv">' + DON_VI.map(function (d) { return '<option value="' + d[0] + '">' + d[1] + '</option>'; }).join('') + '</select>' : '') +
       '<p class="goi">' + (G.nguonKtt && G.nguonKtt !== 'file' ? 'KTT hiện tại lấy ' + NGUON_KTT[G.nguonKtt] + '. ' : '') + 'Đổi KTT không đổi tọa độ X, Y, chỉ đổi vị trí trên nền bản đồ và GPS.</p>' +
+      (V.goi && V.goi.bo ? '<p class="goi">Chưa hiện được: ' + esc(chuBo(V.goi.bo)) + '.</p>' : '') +
       '<div class="hang"><button class="n p" id="sgHuy">Hủy</button><button class="n" id="sgOk">Lưu</button></div>', function () {
         if (laCad) $('sgDv').value = String(h0);
         $('sgTinh').onchange = function () { if (this.value) $('sgKtt').value = this.value; };
@@ -1865,11 +1883,12 @@
   $('bToan').onclick = function () { dongNen(); if (!canGoi()) return; gpsTheo = false; nutGps(); V.toanBo(); };
   $('nav').querySelectorAll('[data-trang]').forEach(function (b) { b.onclick = function () { hienTrang(b.dataset.trang); }; });
   function lenh(m) {
-    if (m === 'mo') { $('fMo').value = ''; $('fMo').click(); }
+    if (m === 'mo') { lamNong(); $('fMo').value = ''; $('fMo').click(); }
     else if (m === 'kml') quanLyKml();
     else if (m === 'txt') { if (canGoi()) { $('fTxt').value = ''; $('fTxt').click(); } }
     else if (m === 'toi') diToi();
     else if (m === 'timdiem') { if (canGoi()) nhapToaDo('Dẫn tới tọa độ', function (p) { batTimDiem(p, 'Điểm đã nhập'); }); }
+    else if (m === 'ttgoi' && window.doToc) window.doToc();
     else if (m === 'gmap') { if (canGoi()) { var tg = tamGoi(V.goi), gg = goc(); danDuong(tg && [tg[0] - gg[0], tg[1] - gg[1]]); } }
     else if (m === 'hc') { if (canGoi()) { hienTrang('pVe'); hieuChinh(); } }
     else if (m === 'dxf') xuatDxf();
@@ -1917,6 +1936,10 @@
     if (tc.loai !== 'chinh') { dongThanh(); return true; }
     return false;
   };
+  if (/[?&]do=1/.test(location.search)) window.doToc = function () {
+    if (!canGoi()) return; tb('Đang đo...', 0);
+    V.doToc(4000, true).then(function (a) { return V.doToc(4000, false).then(function (b) { function c(x) { return Math.round(x.fps) + ' hình/giây, chậm nhất ' + Math.round(x.max) + ' ms, 95% dưới ' + Math.round(x.p95) + ' ms, js ' + Math.round(x.js) + ' ms'; } tb('Có đệm: ' + c(a) + '. Không đệm: ' + c(b), 60000); }); });
+  };
   if ('launchQueue' in window) window.launchQueue.setConsumer(function (p) { if (p.files && p.files.length) p.files[0].getFile().then(moFile); });
   if (!window.HDAndroid && 'serviceWorker' in navigator && location.protocol === 'https:') {
     // co ban moi: tu tai lai ngay neu nguoi dung chua cham vao trang
@@ -1924,5 +1947,12 @@
     window.addEventListener('pointerdown', function () { daCham = true; }, { once: true, capture: true });
     navigator.serviceWorker.addEventListener('controllerchange', function () { if (coCu && !daCham) { coCu = false; location.reload(); } });
     navigator.serviceWorker.register('sw.js').catch(function () { });
+    // may ranh: tai san bo doc DWG vao bo nho dem (mot lan, giu qua cac ban cap nhat)
+    setTimeout(function () {
+      var nc = navigator.connection; if (nc && nc.saveData) return;
+      navigator.serviceWorker.ready.then(function () { return new Promise(function (r) { setTimeout(r, 1500); }); }).then(function () {
+        return ['vendor/libredwg/libredwg-web.js', 'vendor/wasm/libredwg-web.js', 'vendor/wasm/libredwg-web.wasm'].reduce(function (p, u) { return p.then(function () { return caches.match(u); }).then(function (r) { return r ? null : fetch(u).then(function (x) { return x.arrayBuffer(); }); }); }, Promise.resolve());
+      }).catch(function () { });
+    }, 4000);
   }
 })();

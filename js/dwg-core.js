@@ -144,7 +144,9 @@ var DWGC = (function () {
       add(ob, q);
     }
 
-    var count = 0, total = db.entities.length;
+    var count = 0, total = db.entities.length, bo = {};
+    function demBo(t) { bo[t] = (bo[t] || 0) + 1; }
+    Object.keys(db.khac || {}).forEach(function (t) { bo[t] = db.khac[t]; });
     function draw(e, M, par, depth) {
       if (!e || e.isVisible === false) return;
       var pp = props(e, par), ob, xs, i;
@@ -235,7 +237,7 @@ var DWGC = (function () {
             var al = ha === 1 || ha === 4 ? 'c' : ha === 2 ? 'r' : ha === 3 || ha === 5 ? 'l' : 'l', vb = va === 3 ? 't' : va === 2 || ha === 4 ? 'm' : 'b';
             if (ha === 3 || ha === 5) pt = te.startPoint;
             var hh = te.textHeight || 1, L = s.length * hh * 0.6 * (te.xScale || 1);
-            if (mirrored(M)) break;
+            if (mirrored(M)) { if (s.trim()) demBo('CHU_LAT'); break; }
             text(pp, M, s, hh, te.rotation || 0, pt.x, pt.y, al, vb, L, te.styleName);
             break;
           }
@@ -270,7 +272,7 @@ var DWGC = (function () {
             break;
           }
           case 'INSERT': case 'MINSERT': {
-            var B = blocks[e.name]; if (!B || depth >= 8) break;
+            var B = blocks[e.name]; if (!B || depth >= 8) { if (!B) demBo('BLOCK_THIEU'); break; }
             var bp = B.basePoint || { x: 0, y: 0 }, sx = e.xScale || 1, sy = e.yScale || 1, r0 = e.rotation || 0;
             var ex2 = e.extrusionDirection && e.extrusionDirection.z < 0;
             var ip = e.insertionPoint, ipx = ex2 ? -ip.x : ip.x;
@@ -287,9 +289,10 @@ var DWGC = (function () {
             (e.attribs || []).forEach(function (at) { draw(at, M, parInfo, depth + 1); });
             break;
           }
-          default: break;
+          case 'VIEWPORT': break;
+          default: demBo(e.type); break;
         }
-      } catch (ex) { }
+      } catch (ex) { demBo(e.type); }
       if (depth === 0 && ++count % 5000 === 0) bao('tien', { n: count, N: total });
     }
 
@@ -300,6 +303,7 @@ var DWGC = (function () {
       draw(e, I, null, 0);
     });
     var kq = { ds: out, lop: lvNames, nNgoai: nOut, khung: [x0, y0, x1, y1], nen: '#000000' };
+    if (Object.keys(bo).length) kq.bo = bo;
     o.tu = 'dwg';
     kq.o = o; kq.nMain = out.length;
     return kq;
