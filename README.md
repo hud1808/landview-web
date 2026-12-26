@@ -1,6 +1,6 @@
 # LandView (bản web)
 
-Xem bản vẽ địa chính DGN, DWG trên trình duyệt, hệ tọa độ VN-2000. Chạy hoàn toàn trên máy người dùng: file bản vẽ không gửi lên máy chủ nào, bản vẽ đã mở lưu trong bộ nhớ của trình duyệt (IndexedDB).
+Xem bản vẽ địa chính DGN, DWG, DXF trên trình duyệt, hệ tọa độ VN-2000. Chạy hoàn toàn trên máy người dùng: file bản vẽ không gửi lên máy chủ nào, bản vẽ đã mở lưu trong bộ nhớ của trình duyệt (IndexedDB).
 
 Mở trang trên Chrome (Android, máy tính) hoặc Safari (iPhone). Có thể "Thêm vào màn hình chính" để dùng như ứng dụng, giao diện chạy được cả khi mất mạng.
 

@@ -82,6 +82,9 @@ var DWGC = (function () {
       if (ci === 256 || ci === undefined || ci === null) { var lci = Math.abs(L.colorIndex || 7); col = ACI[lci] || '#FFFFFF'; }
       else if (ci === 0) col = par ? par.c : '#FFFFFF';
       else col = ACI[ci] || '#FFFFFF';
+      // mau that (DXF)
+      var mt = e.rgb !== undefined ? e.rgb : (ci === 256 || ci === undefined || ci === null) ? L.rgb : undefined;
+      if (mt !== undefined) col = '#' + ('00000' + mt.toString(16).toUpperCase()).slice(-6);
       var lt = e.lineType, ls;
       if (!lt || /^bylayer$/i.test(lt)) ls = lineStyle(L.lineType);
       else if (/^byblock$/i.test(lt)) ls = par ? par.ls : 0;
@@ -246,7 +249,7 @@ var DWGC = (function () {
             var hm = /\\H([\d.]+)(x?);/.exec(e.text || ''); if (hm) h2 = hm[2] ? h2 * +hm[1] : +hm[1];
             var ang = e.direction && (e.direction.x || e.direction.y) ? Math.atan2(e.direction.y, e.direction.x) : (e.rotation || 0);
             var ap3 = e.attachmentPoint || 1, col = (ap3 - 1) % 3, row = Math.floor((ap3 - 1) / 3), al2 = col === 0 ? 'l' : col === 1 ? 'c' : 'r';
-            var ls2 = h2 * 1.667 * (e.lineSpacingFactor || 1), nL = lines.length;
+            var ls2 = h2 * 1.667 * (e.lineSpacingFactor || e.lineSpacing || 1), nL = lines.length;
             while (nL > 1 && !lines[nL - 1]) nL--;
             var blockH = h2 + (nL - 1) * ls2, top = row === 0 ? 0 : row === 1 ? blockH / 2 : blockH;
             var ca = Math.cos(ang), sa2 = Math.sin(ang);
@@ -304,7 +307,7 @@ var DWGC = (function () {
     });
     var kq = { ds: out, lop: lvNames, nNgoai: nOut, khung: [x0, y0, x1, y1], nen: '#000000' };
     if (Object.keys(bo).length) kq.bo = bo;
-    o.tu = 'dwg';
+    o.tu = db.dxf ? 'dxf' : 'dwg';
     kq.o = o; kq.nMain = out.length;
     return kq;
   }
@@ -318,9 +321,9 @@ var DWGC = (function () {
   }
 
   function info(db) {
-    var h = db.header || {}, mn = h.EXTMIN || {}, mx = h.EXTMAX || {}, ver = 'DWG';
+    var h = db.header || {}, mn = h.EXTMIN || {}, mx = h.EXTMAX || {}, ver = db.dxf ? 'DXF' : 'DWG';
     var u = h.INSUNITS;
-    return { soDT: db.entities.length, soLop: ((db.tables.LAYER || {}).entries || []).length, khung: [mn.x, mn.y, mx.x, mx.y], phienBan: ver, heSoFile: u === 4 ? 0.001 : u === 5 ? 0.01 : 1, insunits: u, la3D: false, ktt: 0, soModel: 1 };
+    return { soDT: db.entities.length, soLop: ((db.tables.LAYER || {}).entries || []).length, khung: [mn.x, mn.y, mx.x, mx.y], phienBan: ver, heSoFile: u === 4 ? 0.001 : u === 5 ? 0.01 : 1, insunits: u, la3D: false, ktt: db.ktt || 0, soModel: 1 };
   }
   return { convert: convert, chuyenNet: chuyenNet, info: info, mtextLines: mtextLines, ACI: ACI };
 })();

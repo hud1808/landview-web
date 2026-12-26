@@ -741,6 +741,12 @@ var DGN = (function () {
     });
     return { soDT: D.G.length - 1, soLop: Object.keys(lv).length, khung: [x0, y0, x1, y1], phienBan: 'DGN V7' + (D.is3D ? ' 3D' : ''), heSoFile: 1, la3D: D.is3D, ktt: 0, soModel: 1 };
   }
+  // linkage to mau 0x0041 cua MicroStation
+  function coTo7(e, ai) {
+    if (!(e[33] & 8)) return false;
+    for (var q = ai; q + 8 < e.length;) { var n = (e[q] + 1) * 2; if (e[q + 1] === 0x10 && e[q + 2] === 0x41 && e[q + 3] === 0) return true; if (!(e[q + 1] & 0x10)) n = 8; q += n; }
+    return false;
+  }
   function convertV7(D, o) {
     var out = [], lvNames = [], lvIdx = {}, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, nOut = 0, he = o.heSo || 1;
     var COL = (D.colors || DEF_COLORS).slice();
@@ -772,7 +778,7 @@ var DGN = (function () {
           n = e[36] | (e[37] << 8); if (n < 2 || 38 + n * 4 * N3 > e.length) return;
           xs = new Array(n * 2);
           for (k = 0; k < n; k++) { var q7 = P2(i32(e, 38 + k * 4 * N3), i32(e, 42 + k * 4 * N3)); xs[2 * k] = q7[0]; xs[2 * k + 1] = q7[1]; }
-          ob.k = t === 6 && n >= 3 ? 'v' : 'l'; add(ob, xs);
+          ob.k = t === 6 && n >= 3 ? 'v' : 'l'; if (ob.k === 'v' && coTo7(e, ai)) { ob.f = 1; ob.w = 0; delete ob.ls; } add(ob, xs);
         } else if ((t === 15 || t === 16) && !d3) {
           var a0 = 0, sw = 2 * Math.PI, p1, p2, rot, ox, oy;
           if (t === 15) { p1 = vaxD(e, 36); p2 = vaxD(e, 44); rot = i32(e, 52) / 360000 * Math.PI / 180; ox = vaxD(e, 56); oy = vaxD(e, 64); }
@@ -787,7 +793,7 @@ var DGN = (function () {
           var cr = Math.cos(rot), sr = Math.sin(rot);
           xs = new Array((NN + 1) * 2);
           for (k = 0; k <= NN; k++) { var g = a0 + sw * k / NN, ex = p1 * Math.cos(g), ey = p2 * Math.sin(g); xs[2 * k] = cx + (ex * cr - ey * sr) * f; xs[2 * k + 1] = cy + (ex * sr + ey * cr) * f; }
-          ob.k = t === 15 ? 'v' : 'l'; add(ob, xs);
+          ob.k = t === 15 ? 'v' : 'l'; if (t === 15) { if (coTo7(e, ai)) { ob.f = 1; ob.w = 0; delete ob.ls; } else ob._e = 1; } add(ob, xs);
         } else if (t === 17) {
           var hm, ga, tx, ty, nc, o0;
           if (!d3) { hm = i32(e, 42); ga = i32(e, 46) / 360000 * Math.PI / 180; tx = i32(e, 50); ty = i32(e, 54); nc = e[58]; o0 = 60; }
@@ -819,6 +825,11 @@ var DGN = (function () {
           var cg = Math.abs(Math.cos(ga)), sg = Math.abs(Math.sin(ga)), L7 = cg >= sg ? (rx - h * sg) / cg : (ry - h * cg) / sg, Lu = lm > 0 ? lm * nc : s.length * h * 0.6;
           var straight = (cg > 0.999 && Math.abs(ry - 2 * h) < 0.08 * h) || (sg > 0.999 && Math.abs(rx - 2 * h) < 0.08 * h);
           if (straight && L7 > Lu * 0.15 && L7 < Lu * 3 && L7 < 1e5) ob.L = +L7.toFixed(3);
+          else if (!straight && cg > 0.001 && sg > 0.001) {
+            // chu xoay: khung chu cao 2h, chieu dai tinh tu truc troi hon va doi chieu voi truc kia
+            var Lq = cg >= sg ? (rx - 2 * h * sg) / cg : (ry - 2 * h * cg) / sg;
+            if (Lq > Lu * 0.1 && Lq < Lu * 3 && Lq < 1e5 && Math.abs(Lq * cg + 2 * h * sg - rx) < 0.03 * h && Math.abs(Lq * sg + 2 * h * cg - ry) < 0.03 * h) ob.L = +Lq.toFixed(3);
+          }
           var t7 = P2(tx, ty);
           anchorText(add, ob, t7[0], t7[1], ga, e[37], ob.L || Lu, h);
         }
@@ -1136,7 +1147,7 @@ var DGN = (function () {
   return {
     setReporter: function (f) { bao = f || function () { }; },
     readDgn: readDgn, info: info, convert: convert, gzip: gzip, readCFB: readCFB,
-    tcvnToUni: tcvnToUni, vniToUni: vniToUni, buildParcels: buildParcels, makePackage: makePackage, inflate: inflate,
+    MAU: DEF_COLORS, tcvnToUni: tcvnToUni, vniToUni: vniToUni, buildParcels: buildParcels, makePackage: makePackage, inflate: inflate,
     chuyenNet: chuyenNet, ghepThua: ghepThua, haiBuoc: haiBuoc, goiLvb: goiLvb, dauGoi: dauGoi, thuaTuong: thuaTuong, gocKq: gocKq
   };
 })();

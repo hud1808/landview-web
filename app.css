@@ -222,7 +222,7 @@ body.toi .lenhLon.chinh{color:#0e141b}body.toi .lenhLon.chinh small{color:#0e141
 .soLieuGoi .doi{cursor:pointer;box-shadow:inset 0 0 0 1px var(--xanh)}
 .soLieuGoi .doi span{color:var(--xanh)}
 .loai{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font:800 calc(11.5px*var(--tz)) system-ui,sans-serif;color:#fff;flex:none;letter-spacing:.3px}
-.loai.dgn{background:#1f5fae}.loai.dwg{background:#b4541f}.loai.trong{background:#4c7a3a}.loai.hdg{background:#6b4fa3}
+.loai.dgn{background:#1f5fae}.loai.dwg{background:#b4541f}.loai.dxf{background:#0f7c78}.loai.trong{background:#4c7a3a}.loai.hdg{background:#6b4fa3}
 .trang .ds{list-style:none;margin:0 0 12px;padding:0;background:var(--mat);border-radius:16px;box-shadow:var(--bongNhe);overflow:hidden}
 .trang .ds li{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--vien);min-height:68px}
 .trang .ds li:last-child{border-bottom:0}
