@@ -6,6 +6,7 @@ var V = (function () {
     goi: null, cx: 0, cy: 0, s: 1, model: 0,
     lopAn: {}, hienChu: true, nen: 'khong', nenMo: 1, nenSang: false,
     phu: [], // ham ve lop phu: function(ctx, V)
+    truDt: null, // doi tuong dang sua: khong bat diem vao chinh no
     onTap: null, onLong: null, onMove: null
   };
   var nhom = null, chu = [], hatch = [], emf = [], khungGoi = null, can = false;
@@ -88,6 +89,8 @@ var V = (function () {
     });
     can = true;
   };
+  // khung cua mot doi tuong (tinh lai sau khi sua)
+  V.hopDt = function (o) { return o._b || (o._b = o.k === 't' ? bbChu(o) : bb(o.p, o.k === 'h' ? 2 : 0)); };
   function bbChu(o) {
     var m = o.m || o.p, r = Math.max(o.L || 0, o.h || 0) / 1.4 + (o.h || 0);
     return [m[0] - r, m[1] - r, m[0] + r, m[1] + r];
@@ -507,7 +510,7 @@ var V = (function () {
     var ds = V.goi.doiTuong;
     for (var i = 0; i < ds.length; i++) {
       var o = ds[i], b = o._b;
-      if (!b || (o.k !== 'l' && o.k !== 'v') || o.f === 3 || (o.md || 0) !== V.model || V.lopAn[o.l]) continue;
+      if (!b || (V.truDt && V.truDt.has(o)) || (o.k !== 'l' && o.k !== 'v') || o.f === 3 || (o.md || 0) !== V.model || V.lopAn[o.l]) continue;
       if (b[0] > X1 || b[2] < X0 || b[1] > Y1 || b[3] < Y0) continue;
       var p = o.p, n = p.length, j;
       if (o.k === 'l' && o.r && o.r.length === 1 && o.r[0] === 0) { for (j = 0; j + 3 < n; j += 4) them(p[j], p[j + 1], p[j + 2], p[j + 3]); continue; }

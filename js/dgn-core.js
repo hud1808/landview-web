@@ -856,7 +856,8 @@ var DGN = (function () {
   }
 
   // ---------------------------------------------------------- dung thua tu ban ve: duong ranh -> mat kin + nhan
-  function buildParcels(ds) {
+  // moi: lay ca mat co dien tich lech nhan, kem s (dien tich that), khop (dung nhan), nl (so nhan trong mat)
+  function buildParcels(ds, moi) {
     // nhan thua: dien tich + so thua (+ ma loai dat). Tinh truoc chuoi da cat va loai chuoi cho tung chu, khong gan them truong vao doi tuong
     var texts = ds.filter(function (o) { return o.k === 't' && o.t; });
     var reArea = /^\d{1,7}([.,]\d{1,3})$/, reNo = /^\d{1,5}[A-Za-z]?(-\d{1,4})?$/, reUse = /^[A-ZĐ]{2,4}(\s*\+\s*[A-ZĐ]{2,4})*$/;
@@ -1020,15 +1021,17 @@ var DGN = (function () {
       for (var i = 0; i < V.length; i++) { var j = (i + 1) % V.length; s += DX[V[i]] * DY[V[j]] - DX[V[j]] * DY[V[i]]; }
       s /= 2;
       if (s <= 0 || !inside(x, y, V)) return;
-      if (n.dt > 0 && Math.abs(s - n.dt) > Math.max(1, n.dt * 0.03)) return;
+      var khop = !(n.dt > 0 && Math.abs(s - n.dt) > Math.max(1, n.dt * 0.03)); if (!khop && !moi) return;
       for (var again = true; again && V.length > 3;) {
         again = false;
         for (var q2 = 0; q2 < V.length; q2++) { var L2 = V.length; if (V[(q2 + L2 - 1) % L2] === V[(q2 + 1) % L2]) { V.splice(q2, 1); V.splice(q2 % V.length, 1); again = true; break; } }
       }
       var fk = V.slice().sort(function (a, b) { return a - b; }).join(',');
-      if (faceSeen[fk]) return; faceSeen[fk] = 1;
+      if (khop) { if (faceSeen[fk]) return; faceSeen[fk] = 1; }
       var r = []; V.forEach(function (k) { r.push(DX[k], DY[k]); }); r.push(DX[V[0]], DY[V[0]]);
-      res.push({ to: '', so: n.so, dt: n.dt, md: n.md, x: n.x, y: n.y, v: [r] });
+      var kt = { to: '', so: n.so, dt: n.dt, md: n.md, x: n.x, y: n.y, v: [r] };
+      if (moi) { kt.s = s; kt.khop = khop; kt.nl = labels.filter(function (l) { return inside(l.x, l.y, V); }).length; }
+      res.push(kt);
     });
     return res;
   }

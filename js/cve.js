@@ -18,9 +18,11 @@ function CongCuVe(A) {
   function m1(v) { return A.so(v, 2) + ' m'; }
   function cachP(a, b) { return Math.hypot(b[0] - a[0], b[1] - a[1]); }
   function P(p, i) { i = i < 0 ? p.length / 2 + i : i; return [p[2 * i], p[2 * i + 1]]; }
+  function laGoc(d) { return !!(d && d._o); } // hinh muon tu doi tuong goc cua ban ve (js/sua.js)
   function tenHinh(d) { return d.ten || (d.loai === 'tron' ? 'Hình tròn' : d.loai === 'chu' ? 'Chữ' : d.dong ? 'Vùng' : 'Đường'); }
   function kichThuoc(d) {
     if (d.loai === 'tron') return { lon: A.so(d.r, 2) + '<small>m</small>', phu: 'Bán kính. Diện tích ' + m2(Math.PI * d.r * d.r) + ', chu vi ' + m1(2 * Math.PI * d.r) };
+    if (d.loai === 'khoi') return { lon: '', phu: '' };
     if (d.loai === 'chu') return { lon: '', phu: '"' + d.t + '", cao ' + m1(d.h) };
     var n = d.p.length / 2;
     return d.dong ? { lon: A.so(A.dienTich(d.p), 2) + '<small>m²</small>', phu: 'Chu vi ' + m1(A.dai(d.p, true)) + ', ' + n + ' đỉnh' } : { lon: A.so(A.dai(d.p), 2) + '<small>m</small>', phu: n + ' đỉnh' };
@@ -41,11 +43,12 @@ function CongCuVe(A) {
   C.vao = function () { T = { k: cs().k || 'duong', p: [], c: A.mau() }; cho = null; vua = []; vg = false; bang(); };
   C.ra = function () {
     if (T && !cho && (T.k === 'duong' || T.k === 'vung') && T.p.length >= (T.k === 'vung' ? 6 : 4)) { luuTam(T.k === 'vung'); A.tb('Đã lưu hình đang vẽ'); }
-    T = null; S = null; cho = null; K = null;
+    T = null; S = null; cho = null; K = null; V.truDt = null;
     if (tamMo && A.hienTam()) A.batTam(); tamMo = false;
   };
   C.dangVe = function () { return T; };
   C.dangSua = function () { return S; };
+  C.boSua = function () { S = null; K = null; V.truDt = null; };
   function huongDan() {
     if (cho) return cho.nhac;
     var n = T.p.length / 2;
@@ -251,20 +254,28 @@ function CongCuVe(A) {
   function cungChieu(a, b) { return dt2(a) * dt2(b) > 0; }
 
   // ---------- sua hinh ----------
-  C.sua = function (d) { S = { d: d, i: -1, ls: [], dau: chup(d), doi: false }; bangSua(); };
+  C.sua = function (d) { S = { d: d, i: -1, ls: [], dau: chup(d), doi: d.loai === 'khoi' }; bangSua(); };
   function chup(d) { return JSON.stringify({ p: d.p, r: d.r, t: d.t, h: d.h }); }
   function nho() { S.ls.push(S.dau); if (S.ls.length > 50) S.ls.shift(); }
-  function chot() { var c = chup(S.d); if (c !== S.dau) { nho(); S.dau = c; A.ghiLai(S.d); } bangSua(); ve(); }
-  function luiSua() { if (!S.ls.length) { A.tb('Không còn gì để lùi'); return; } var c = S.ls.pop(); Object.assign(S.d, JSON.parse(c)); S.dau = chup(S.d); S.i = -1; A.ghiLai(S.d); bangSua(); ve(); }
+  function chot() {
+    var c = chup(S.d);
+    if (c !== S.dau) { var cu = JSON.parse(S.dau); nho(); if (laGoc(S.d)) { S.d = A.goc0.ghi(S.d, cu.p); c = chup(S.d); } else A.ghiLai(S.d); S.dau = c; }
+    S.xem = null; bangSua(); ve();
+  }
+  function luiSua() { if (!S.ls.length) { A.tb('Không còn gì để lùi'); return; } var c = S.ls.pop(); if (laGoc(S.d)) S.d = A.goc0.lui(S.d); else { Object.assign(S.d, JSON.parse(c)); A.ghiLai(S.d); } S.dau = chup(S.d); S.i = -1; bangSua(); ve(); }
   function bangSua() {
     var d = S.d, k = kichThuoc(d), n = d.p.length / 2, nut = [['Lùi', luiSua, 'p', 'lui']];
     if (d.loai === 'chu') nut.push(['Sửa chữ', function () { nhapChu(d, chot); }, 'p', 've']);
     else if (d.loai === 'tron') nut.push(['Bán kính', function () { hoiSo('Bán kính (m)', '', function (r) { d.r = r; chot(); }, A.f3(d.r)); }, 'p', 'do']);
-    else nut.push(['Xóa đỉnh', function () { if (S.i < 0) { A.tb('Chạm vào đỉnh cần xóa trước'); return; } if (n <= (d.dong ? 3 : 2)) { A.tb('Hình không còn đủ đỉnh để xóa'); return; } d.p.splice(S.i * 2, 2); S.i = -1; chot(); }, S.i < 0 ? 'p' : 'd', 'xoa']);
-    nut.push(['Nhập XY', function () { var i = d.loai ? 0 : S.i; if (i < 0) { A.tb('Chạm vào đỉnh cần nhập tọa độ trước'); return; } A.nhapToaDo(d.loai ? 'Vị trí mới' : 'Đỉnh ' + (i + 1), function (p) { d.p[2 * i] = p[0]; d.p[2 * i + 1] = p[1]; hienDiem(p); chot(); }); }, 'p', 'toaDo'],
-      ['Dời hình', function () { S.doi = !S.doi; bangSua(); }, S.doi ? 'on' : 'p', 'toan'], ['Xong', A.thoat, '', 'xong']);
+    else if (laGoc(d) && !d.dong && n === 2) nut.push(['Chiều dài', function () { var i = S.i < 0 ? 1 : S.i, a = P(d.p, 1 - i), b = P(d.p, i), l = cachP(a, b); hoiSo('Chiều dài (m)', 'Đầu ' + (i + 1) + ' chạy theo hướng của đoạn, đầu kia đứng yên. Chạm vào đầu cần chạy trước để đổi.', function (L) { if (!(l > 1e-6)) return; d.p[2 * i] = a[0] + (b[0] - a[0]) / l * L; d.p[2 * i + 1] = a[1] + (b[1] - a[1]) / l * L; chot(); }, A.f3(l)); }, 'p', 'do']);
+    else if (d.loai !== 'khoi') nut.push(['Xóa đỉnh', function () { if (S.i < 0) { A.tb('Chạm vào đỉnh cần xóa trước'); return; } if (n <= (d.dong ? 3 : 2)) { A.tb('Hình không còn đủ đỉnh để xóa'); return; } d.p.splice(S.i * 2, 2); S.i = -1; chot(); }, S.i < 0 ? 'p' : 'd', 'xoa']);
+    if (d.loai !== 'khoi') nut.push(['Nhập XY', function () { var i = d.loai ? 0 : S.i; if (i < 0) { A.tb('Chạm vào đỉnh cần nhập tọa độ trước'); return; } A.nhapToaDo(d.loai ? 'Vị trí mới' : 'Đỉnh ' + (i + 1), function (p) { d.p[2 * i] = p[0]; d.p[2 * i + 1] = p[1]; hienDiem(p); chot(); }); }, 'p', 'toaDo']);
+    if (d.loai !== 'khoi') nut.push(['Dời hình', function () { S.doi = !S.doi; bangSua(); }, S.doi ? 'on' : 'p', 'toan']);
+    else nut.push(['Xóa', function () { A.goc0.xoa(d._o); }, 'd', 'xoa']);
+    nut.push(['Xong', A.thoat, '', 'xong']);
     var nhac = S.doi ? 'Kéo để dời cả hình, điểm bắt theo đỉnh gần tay' : d.loai === 'chu' ? 'Kéo để đổi chỗ' : d.loai === 'tron' ? 'Kéo tâm để dời, kéo điểm trên vòng để đổi bán kính' : S.i >= 0 ? 'Đỉnh ' + (S.i + 1) + ', kéo để dời' : 'Kéo đỉnh để sửa, kéo dấu + giữa cạnh để thêm đỉnh';
-    A.sheet({ loai: 'sua', dau: '<div class="hang1 boc"><div class="td1">' + A.esc(tenHinh(d)) + '</div>' + (k.lon ? '<div class="lonSo">' + k.lon + '</div>' : '') + '</div><div class="td2">' + nhac + '</div>', nut: nut });
+    A.sheet({ loai: 'sua', dau: '<div class="hang1 boc"><div class="td1">' + A.esc(tenHinh(d)) + '</div>' + (k.lon ? '<div class="lonSo">' + k.lon + '</div>' : '') + '</div><div class="td2">' + nhac + '</div>' + (laGoc(d) ? A.goc0.dong(d) : ''), nut: nut });
+    if (laGoc(d)) A.goc0.gan(bangSua);
   }
   // tay nam gan (px, py): {k: 'dinh'|'giua'|'vong'|'hinh', i}
   function tayNam(px, py) {
@@ -277,19 +288,22 @@ function CongCuVe(A) {
       if (!d.loai) { H.doanCua(d.p, d.dong).forEach(function (s, i) { if (Math.hypot(s[2] - s[0], s[3] - s[1]) * V.s > 56) xet((s[0] + s[2]) / 2, (s[1] + s[3]) / 2, 20, { k: 'giua', i: i }); }); }
       return m;
     }
-    var w = V.toWorld(px, py); return H.cachHinh(d, w[0], w[1]) * V.s < 26 || (d.dong && H.trong(d.p, w[0], w[1])) || (d.loai === 'tron' && Math.hypot(w[0] - d.p[0], w[1] - d.p[1]) < d.r) ? { k: 'hinh', i: 0 } : null;
+    var w = V.toWorld(px, py);
+    if (d.loai === 'khoi') { var kb = V.bb(d.p), e = 24 / V.s; return w[0] > kb[0] - e && w[0] < kb[2] + e && w[1] > kb[1] - e && w[1] < kb[3] + e ? { k: 'hinh', i: 0 } : null; }
+    return H.cachHinh(d, w[0], w[1]) * V.s < 26 || (d.dong && H.trong(d.p, w[0], w[1])) || (d.loai === 'tron' && Math.hypot(w[0] - d.p[0], w[1] - d.p[1]) < d.r) ? { k: 'hinh', i: 0 } : null;
   }
   C.chamSua = function (x, y, px, py) {
     var t = tayNam(px, py);
     if (t && t.k === 'giua') { var s = H.doanCua(S.d.p, S.d.dong)[t.i]; S.d.p.splice(2 * t.i + 2, 0, (s[0] + s[2]) / 2, (s[1] + s[3]) / 2); S.i = t.i + 1; chot(); return; }
     if (t && t.k === 'dinh' && !S.d.loai) { S.i = S.i === t.i ? -1 : t.i; bangSua(); ve(); return; }
     var d = C.tim(x, y, true); if (d && d !== S.d) { C.sua(d); ve(); return; }
+    if (laGoc(S.d) && A.goc0.cham(x, y, S.d._o)) return;
     if (S.i >= 0) { S.i = -1; bangSua(); ve(); }
   };
   // ---------- keo tha: view.js goi khi 1 ngon cham xuong, keo, nhac len ----------
   C.nam = function (px, py) {
     K = null;
-    if (S) { var t = tayNam(px, py); if (t) K = { t: t, px: px, py: py, p0: S.d.p.slice(), r0: S.d.r }; }
+    if (S) { var t = tayNam(px, py); if (t) K = { t: t, px: px, py: py, p0: S.d.p.slice(), r0: S.d.r }; if (K && laGoc(S.d)) { K.cu = JSON.parse(S.dau).p; K.ds = A.goc0.canh(S.d, K.cu); } }
     else if (T && !cho && T.p.length) {
       var m = -1, md = 24; for (var i = 0; i < T.p.length / 2; i++) { var q = V.toScr(T.p[2 * i], T.p[2 * i + 1]), c = Math.hypot(q[0] - px, q[1] - py); if (c < md) { md = c; m = i; } }
       // cham diem dau de khep vung thi van la cham, chi khi keo moi doi cho
@@ -310,9 +324,10 @@ function CongCuVe(A) {
       b = bat(p[K.g] + dx, p[K.g + 1] + dy, null, d); dx = b.x - p[K.g]; dy = b.y - p[K.g + 1];
       for (var k = 0; k < p.length; k += 2) { d.p[k] = p[k] + dx; d.p[k + 1] = p[k + 1] + dy; }
     }
+    if (K.ds) S.xem = d.loai ? [] : A.goc0.noi(K.ds, K.cu, d.p, d.dong);
     ve();
   };
-  C.tha = function () { if (!K) return; var t = K; K = null; if (t.t.k === 'tam') { bang(); ve(); } else if (S) chot(); };
+  C.tha = function () { if (!K) return; var t = K; K = null; V.truDt = null; if (t.t.k === 'tam') { bang(); ve(); } else if (S) chot(); };
 
   // ---------- ve len man hinh ----------
   C.ve = function (c, nhan) {
@@ -324,11 +339,14 @@ function CongCuVe(A) {
       var g = Math.atan2(b[1] - a[1], b[0] - a[0]); if (g > Math.PI / 2) g -= Math.PI; if (g < -Math.PI / 2) g += Math.PI;
       c.save(); c.translate(mx, my); c.rotate(g); c.textAlign = 'center'; nhan(A.so(Math.hypot(s[2] - s[0], s[3] - s[1]), 2), 0, cao || -5, mau); c.restore(); c.textAlign = 'left';
     }
+    if (S && laGoc(S.d)) {
+      A.goc0.ve(c, S, !!K, duong); if (S.d.loai !== 'khoi' && !(S.d.loai === 'chu' && !K)) ds = ds.concat([S.d]);
+    }
     ds.forEach(function (d) {
       var sua = S && S.d === d; c.strokeStyle = d.c; c.fillStyle = d.c; c.lineWidth = sua ? 3.5 : 2.5;
       if (d.loai === 'chu') {
         var q = V.toScr(d.p[0], d.p[1]), px = d.h * V.s * 1.35; if (px < 5) { c.fillRect(q[0] - 1.5, q[1] - 1.5, 3, 3); return; }
-        c.save(); c.font = Math.min(400, px).toFixed(1) + 'px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.7)'; c.strokeText(d.t, q[0], q[1]); c.fillText(d.t, q[0], q[1]); c.restore(); return;
+        c.save(); c.font = Math.min(400, px).toFixed(1) + 'px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.7)'; c.translate(q[0], q[1]); if (d.a) c.rotate(-d.a * Math.PI / 180); c.strokeText(d.t, 0, 0); c.fillText(d.t, 0, 0); c.restore(); return;
       }
       if (d.loai === 'tron') {
         var o = V.toScr(d.p[0], d.p[1]); c.beginPath(); c.arc(o[0], o[1], d.r * V.s, 0, 7); c.globalAlpha = 0.12; c.fill(); c.globalAlpha = 1; c.stroke(); c.fillRect(o[0] - 2, o[1] - 2, 4, 4);
@@ -346,7 +364,7 @@ function CongCuVe(A) {
     if (S) {
       var d = S.d; c.lineWidth = 2;
       if (!d.loai && !S.doi) H.doanCua(d.p, d.dong).forEach(function (s) { if (Math.hypot(s[2] - s[0], s[3] - s[1]) * V.s <= 56) return; var q = V.toScr((s[0] + s[2]) / 2, (s[1] + s[3]) / 2); c.fillStyle = 'rgba(0,0,0,.65)'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(q[0], q[1], 8, 0, 7); c.fill(); c.stroke(); c.beginPath(); c.moveTo(q[0] - 4, q[1]); c.lineTo(q[0] + 4, q[1]); c.moveTo(q[0], q[1] - 4); c.lineTo(q[0], q[1] + 4); c.stroke(); });
-      var tay = []; for (var i = 0; i < d.p.length; i += 2) tay.push([d.p[i], d.p[i + 1], i / 2]); if (d.loai === 'tron') tay.push([d.p[0] + d.r, d.p[1], -2]);
+      var tay = []; if (d.loai !== 'khoi') for (var i = 0; i < d.p.length; i += 2) tay.push([d.p[i], d.p[i + 1], i / 2]); if (d.loai === 'tron') tay.push([d.p[0] + d.r, d.p[1], -2]);
       tay.forEach(function (t) { var q = V.toScr(t[0], t[1]); c.fillStyle = t[2] === S.i ? '#ffd800' : '#fff'; c.strokeStyle = '#1f5fae'; c.lineWidth = 3; c.beginPath(); c.arc(q[0], q[1], t[2] === S.i ? 10 : 8, 0, 7); c.fill(); c.stroke(); });
     }
     if (!T) return;

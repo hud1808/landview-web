@@ -1,8 +1,8 @@
 // Luu tru cuc bo tren may (IndexedDB): goi ban ve, ghi chu, hinh ve, diem khong che, lop KML
 var Kho = (function () {
   'use strict';
-  var TEN = 'landview', PB = 2, db = null;
-  var BANG = ['goi', 'ghi', 've', 'ds', 'kml', 'diem', 'goiNen', 'nenO'];
+  var TEN = 'landview', PB = 3, db = null;
+  var BANG = ['goi', 'ghi', 've', 'ds', 'kml', 'diem', 'goiNen', 'nenO', 'sua'];
   var KHONG_CHI_MUC = { goi: 1, goiNen: 1, nenO: 1 };
   function mo() {
     if (db) return Promise.resolve(db);
@@ -44,7 +44,7 @@ var Kho = (function () {
     tatCa: function (bang) { return tx(bang, 'readonly', function (s) { return s.getAll(); }); },
     theoGoi: function (bang, g) { return tx(bang, 'readonly', function (s) { return s.index('goi').getAll(g); }); },
     xoaGoi: function (g) {
-      var ps = ['ghi', 've', 'ds', 'kml', 'diem'].map(function (b) {
+      var ps = ['ghi', 've', 'ds', 'kml', 'diem', 'sua'].map(function (b) {
         return tx(b, 'readwrite', function (s) {
           var r = s.index('goi').openCursor(g);
           r.onsuccess = function () { var c = r.result; if (c) { c.delete(); c.continue(); } };

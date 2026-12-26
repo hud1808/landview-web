@@ -70,8 +70,9 @@ var CHON = (function () {
   }
   // nhan cua thua (so thua, dien tich, loai dat va gach phan so): cham vao nhan thi hieu la cham vao thua
   function nhanThua(ds, t, md) {
-    var chu = [], net = [], b = t._b, i, d;
-    function cua(w) { var v = parseFloat(w.replace(',', '.')); return w === String(t.so) || (t.md && w.toUpperCase() === String(t.md).toUpperCase()) || /^m[2²]$/i.test(w) || (/^[\d.,]+$/.test(w) && Math.abs(v - t.dt) < 0.6); }
+    var chu = [], net = [], b = [Infinity, Infinity, -Infinity, -Infinity], i, d;
+    t.v[0].forEach(function (z, k) { var c = k & 1; if (z < b[c]) b[c] = z; if (z > b[c + 2]) b[c + 2] = z; });
+    function cua(w) { var v = parseFloat(w.replace(',', '.')); return w === String(t.so) || (t.md && w.toUpperCase() === String(t.md).toUpperCase()) || /^m[2²]$/i.test(w) || (/^[\d.,]+$/.test(w) && Math.abs(v - (t.dtN || t.dt)) < 0.6); }
     for (i = 0; i < ds.length; i++) {
       d = ds[i]; if (d.k !== 't' || (d.md || 0) !== md) continue;
       var m = d.m || d.p; if (m[0] < b[0] || m[0] > b[2] || m[1] < b[1] || m[1] > b[3] || !H.trong(t.v[0], m[0], m[1])) continue;
@@ -85,6 +86,6 @@ var CHON = (function () {
     }
     return chu.concat(net);
   }
-  return { tim: tim, nhanThua: nhanThua, moTa: moTa, vong: vong, kin: kin, khungChu: khungChu };
+  return { tim: tim, nhanThua: nhanThua, rongChu: rongChu, moTa: moTa, vong: vong, kin: kin, khungChu: khungChu };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = CHON;
