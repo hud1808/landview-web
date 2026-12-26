@@ -1,7 +1,7 @@
 // LandView 2.2 - giao dien chinh
 (function () {
   'use strict';
-  var PHIEN_BAN = '2.8.0';
+  var PHIEN_BAN = '2.8.1';
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function so(x, d) { return (+x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
@@ -508,7 +508,8 @@
       if (G && V.goi) {
         gd.innerHTML = '<div class="the"><div class="dangMo"><span class="loai ' + loaiGoi(G) + '">' + TEN_LOAI[loaiGoi(G)] + '</span><div class="t"><small class="goi">Đang mở</small><b>' + esc(G.ten) + '</b></div></div>' +
           '<div class="soLieuGoi"><div><b>' + V.goi.thua.length + '</b><span>thửa</span></div><div><b>' + dsGhi.length + '</b><span>ghi chú</span></div><div class="doi" data-m="ttgoi"><b>' + chuKtt(ktt()) + '</b><span>KTT, đổi</span></div></div>' +
-          '<div class="hangNut deu2"><button class="n" id="gVe"><i data-ic="banDo"></i><span>Về bản đồ</span></button><button class="n p" data-m="xuatghi"><i data-ic="anh"></i><span>Xuất ghi chú</span></button><button class="n p" data-m="saveas"><i data-ic="luu"></i><span>Save as</span></button></div></div>';
+          '<div class="hangNut deu2"><button class="n" id="gVe"><i data-ic="banDo"></i><span>Về bản đồ</span></button><button class="n p" data-m="xuatghi"><i data-ic="anh"></i><span>Xuất ghi chú</span></button><button class="n p" data-m="saveas"><i data-ic="luu"></i><span>Save as</span></button></div>' +
+          (SUA.dem(V.goi) || V.goi._sua.ls.length ? '<div class="hangNut deu"><button class="n p" data-m="dasua"><i data-ic="lui"></i><span>Phần đã sửa (' + SUA.dem(V.goi) + '): lùi, khôi phục</span></button></div>' : '') + '</div>';
         $('gVe').onclick = function () { hienTrang('pVe'); };
         ganLenh(gd);
       } else gd.innerHTML = '';
@@ -819,12 +820,12 @@
       var o = S.tat[i]; return '<li><div class="t" data-di="' + i + '"><b>' + esc(hoaDau(tenDt(o))) + '</b><br><small>' + (S.m[i].x ? 'Đã xóa' : 'Đã sửa') + ' · Lớp ' + esc(V.goi.lop[o.l] || o.l) + '</small></div><button class="n p" data-kp="' + i + '">Khôi phục</button></li>';
     }).join('') + '</ul>' + (ks.length > 200 ? '<p class="goi">Còn ' + (ks.length - 200) + ' đối tượng nữa.</p>' : '') +
       '<div class="hang">' + (ks.length ? '<button class="n p" id="dsGoc">Trả về bản gốc</button>' : '') + (b ? '<button class="n p" id="dsLui">Lùi một bước</button>' : '') + '<button class="n" id="dsXong">Xong</button></div>', function (e) {
-      function lam(bc, t) { dong(); anThanh(); var s = chuThua(bc); tb(t + (s ? '. ' + s.replace(/\n/g, '. ') : ''), 4000); if (SUA.dem(V.goi) || S.ls.length) bangDaSua(); }
+      function lam(bc, t) { dong(); anThanh(); if (trang === 'pGoi') dsGoi(); var s = chuThua(bc); tb(t + (s ? '. ' + s.replace(/\n/g, '. ') : ''), 4000); if (SUA.dem(V.goi) || S.ls.length) bangDaSua(); }
       $('dsXong').onclick = dong;
       if ($('dsLui')) $('dsLui').onclick = function () { var r = luiGoc(); lam(r.bc, 'Đã lùi: ' + r.b.ten); };
       if ($('dsGoc')) $('dsGoc').onclick = function () { var ch = {}; Object.keys(S.m).forEach(function (i) { ch[i] = null; }); lam(buocSua('Trả về bản gốc', ch), 'Đã trả về bản gốc, bấm Lùi một bước nếu muốn lấy lại'); };
       e.querySelectorAll('[data-kp]').forEach(function (x) { x.onclick = function () { var ch = {}; ch[x.dataset.kp] = null; lam(buocSua('Khôi phục ' + tenDt(S.tat[x.dataset.kp]), ch), 'Đã khôi phục'); }; });
-      e.querySelectorAll('[data-di]').forEach(function (x) { x.onclick = function () { var o = S.tat[x.dataset.di], k = V.hopDt(o); dong(); V.den((k[0] + k[2]) / 2, (k[1] + k[3]) / 2, Math.max(V.s, 8)); if (!S.m[x.dataset.di].x) chonDt(o); else V.ve(); }; });
+      e.querySelectorAll('[data-di]').forEach(function (x) { x.onclick = function () { var o = S.tat[x.dataset.di], k = V.hopDt(o); dong(); hienTrang('pVe'); V.den((k[0] + k[2]) / 2, (k[1] + k[3]) / 2, Math.max(V.s, 8)); if (!S.m[x.dataset.di].x) chonDt(o); else V.ve(); }; });
     });
   }
   // sua so dien tich tren nhan thua cho khop dien tich that
