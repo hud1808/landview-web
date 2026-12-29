@@ -68,6 +68,31 @@ var CHON = (function () {
     if (dong && q2.length >= 6) return { loai: 'vung', ten: to || 'Đường khép kín', v: q2, dai: dai(q2, true), dt: Math.max(0, R.reduce(function (t, s, i) { return t + (i ? -dt(s) : dt(s)); }, 0)), lo: R.length - 1, p: q2.slice(0, 2) };
     return q.length === 4 ? { loai: 'doan', ten: 'Đoạn thẳng', v: q, dai: dai(q), p: q.slice(0, 2) } : { loai: 'duong', ten: 'Đường gấp khúc', v: q, dai: dai(q), p: q.slice(0, 2) };
   }
+  // canh gan diem cham nhat. R: cac chuoi dinh, tol: khoang cach toi da (m)
+  // tra ve {p: cac dinh cua canh, i, j: so dinh dau va cuoi, L, vg: vong thu may, n, cong: canh thuoc doan cong bi chia nho}
+  function canhTai(R, dong, x, y, tol) {
+    var b = null, m = tol;
+    R.forEach(function (q0, vg) {
+      var q = dong ? boTrung(q0) : q0;
+      H.doanCua(q, dong).forEach(function (s, i) { var c = H.cachDoan(x, y, s); if (c <= m && Math.hypot(s[2] - s[0], s[3] - s[1]) > 1e-4 && (!b || c < m)) { m = c; b = { q: q, i: i, vg: vg }; } });
+    });
+    if (!b) return null;
+    var q = b.q, n = q.length / 2, d = H.doanCua(q, dong), N = d.length, vong = N === n, a = b.i, z = b.i, k;
+    function L(i) { var s = d[(i + N) % N]; return Math.hypot(s[2] - s[0], s[3] - s[1]); }
+    // goc quay tu canh i sang canh i + 1
+    function g(i) { var s = d[(i + N) % N], t = d[(i + 1 + N) % N], u = Math.atan2(t[3] - t[1], t[2] - t[0]) - Math.atan2(s[3] - s[1], s[2] - s[0]); return Math.atan2(Math.sin(u), Math.cos(u)); }
+    function lien(i, g0) { var u = g(i); return Math.abs(u) > 0.01 && Math.abs(u) < 0.45 && Math.abs(L(i) - L(i + 1)) < L(i) * 0.01 + 0.002 && (g0 === null || Math.abs(u - g0) < 0.03); }
+    var g0 = null;
+    if ((vong || z + 1 < N) && lien(z, null)) g0 = g(z); else if ((vong || a > 0) && lien(a - 1, null)) g0 = g(a - 1);
+    if (g0 !== null) {
+      while (z - a + 1 < N && (vong || z + 1 < N) && lien(z, g0)) z++;
+      while (z - a + 1 < N && (vong || a > 0) && lien(a - 1, g0)) a--;
+    }
+    if (z - a < 3) a = z = b.i;
+    var p = [], l = 0; for (k = a; k <= z + 1; k++) { var h = ((k % n) + n) % n; p.push(q[2 * h], q[2 * h + 1]); if (k <= z) l += L(k); }
+    if (z > a && vong && l > 0.9 * d.reduce(function (r, s) { return r + Math.hypot(s[2] - s[0], s[3] - s[1]); }, 0)) return null; // gan nhu ca vong la duong cong: khong tach canh
+    return { p: p, i: ((a % n) + n) % n + 1, j: (((z + 1) % n) + n) % n + 1, L: l, vg: b.vg, n: n, cong: z > a };
+  }
   // nhan cua thua (so thua, dien tich, loai dat va gach phan so): cham vao nhan thi hieu la cham vao thua
   function nhanThua(ds, t, md) {
     var chu = [], net = [], b = [Infinity, Infinity, -Infinity, -Infinity], i, d;
@@ -86,6 +111,6 @@ var CHON = (function () {
     }
     return chu.concat(net);
   }
-  return { tim: tim, nhanThua: nhanThua, rongChu: rongChu, moTa: moTa, vong: vong, kin: kin, khungChu: khungChu };
+  return { tim: tim, nhanThua: nhanThua, rongChu: rongChu, canhTai: canhTai, moTa: moTa, vong: vong, kin: kin, khungChu: khungChu };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = CHON;

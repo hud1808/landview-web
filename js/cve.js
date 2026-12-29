@@ -209,8 +209,11 @@ function CongCuVe(A) {
     if (!m && !canh) m = A.ds().filter(function (d) { return d.loai === 'tron' ? Math.hypot(x - d.p[0], y - d.p[1]) < d.r : d.dong && H.trong(d.p, x, y); }).pop() || null;
     return m;
   };
-  C.hien = function (d) {
-    var k = kichThuoc(d), than = '<div class="nhanNho">Màu nét</div>' + hangMau(d.c);
+  // canh: {ten, L} canh duoc cham, dua chieu dai canh len tren
+  C.hien = function (d, canh) {
+    var k = kichThuoc(d), ten = tenHinh(d);
+    if (canh) { k = { lon: A.so(canh.L, 2) + '<small>m</small>', phu: ten + '. ' + (d.dong ? 'Diện tích ' + m2(A.dienTich(d.p)) + ', chu vi ' + m1(A.dai(d.p, true)) : 'Tổng ' + m1(A.dai(d.p))) + ', ' + d.p.length / 2 + ' đỉnh' }; ten = canh.ten; }
+    var than = '<div class="nhanNho">Màu nét</div>' + hangMau(d.c);
     if (!d.loai) {
       than += '<ul class="dsNho">' + H.doanCua(d.p, d.dong).map(function (s, i) { return '<li><span>Cạnh ' + (i + 1) + '-' + ((i + 1) % (d.p.length / 2) + 1) + '</span><b>' + m1(Math.hypot(s[2] - s[0], s[3] - s[1])) + '</b></li>'; }).join('');
       for (var i = 0; i < d.p.length; i += 2) than += '<li><span>Đỉnh ' + (i / 2 + 1) + '</span><b class="mono">' + A.XY(d.p[i], d.p[i + 1]) + '</b></li>';
@@ -219,8 +222,8 @@ function CongCuVe(A) {
     var nut = [['Sửa hình', function () { A.vaoSua(d); }, '', 've']];
     if (d.loai !== 'chu') nut.push(['Song song', function () { songSong(d); }, 'p', 'song']);
     nut.push(['Đặt tên', function () { datTen(d); }, 'p', 'ghi'], ['Chép XY', function () { var s = [], g = A.goc(); for (var i = 0; i < d.p.length; i += 2) s.push((i / 2 + 1) + '\t' + A.f3(g[1] + d.p[i + 1]) + '\t' + A.f3(g[0] + d.p[i])); A.chep(s.join('\n')); }, 'p', 'chep'], ['Xóa', function () { xoa(d); }, 'd', 'xoa']);
-    A.sheet({ loai: 'hv', dau: '<div class="td1">' + A.esc(tenHinh(d)) + '</div>' + (k.lon ? '<div class="lonSo">' + k.lon + '</div>' : '') + '<div class="td2">' + A.esc(k.phu) + '</div>', than: than, nut: nut, sau: function (e) {
-      e.querySelectorAll('[data-mau]').forEach(function (x) { x.onclick = function () { d.c = A.MAU[+x.dataset.mau]; A.ghiLai(d); C.hien(d); ve(); }; });
+    A.sheet({ loai: 'hv', dau: '<div class="td1">' + A.esc(ten) + '</div>' + (k.lon ? '<div class="lonSo">' + k.lon + '</div>' : '') + '<div class="td2">' + A.esc(k.phu) + '</div>', than: than, nut: nut, sau: function (e) {
+      e.querySelectorAll('[data-mau]').forEach(function (x) { x.onclick = function () { d.c = A.MAU[+x.dataset.mau]; A.ghiLai(d); C.hien(d, canh); ve(); }; });
     } });
   };
   function datTen(d) {

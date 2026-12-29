@@ -97,6 +97,7 @@ body.toi #bGps.theo{color:#0e141b}
 #tcDong{width:34px;height:34px;margin-top:-4px;border:0;background:var(--mat2);border-radius:20px;color:var(--phu);display:flex;align-items:center;justify-content:center;flex:none}
 #tcDong svg{width:18px;height:18px}
 .td1{font-weight:700;font-size:calc(16px*var(--tz));line-height:1.3}
+.canhCham{font-size:calc(14px*var(--tz));margin-top:3px}.canhCham b{font-size:calc(17px*var(--tz));font-variant-numeric:tabular-nums}
 .td2{color:var(--phu);font-size:calc(13px*var(--tz));margin-top:2px;white-space:pre-wrap}
 .td2.mot{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hang1{display:flex;align-items:center;gap:10px;min-width:0}
