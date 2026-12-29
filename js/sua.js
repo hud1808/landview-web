@@ -9,11 +9,11 @@ var SUA = (function () {
   function gan(ax, ay, bx, by, e) { return Math.abs(ax - bx) <= e && Math.abs(ay - by) <= e && Math.hypot(ax - bx, ay - by) <= e; }
   function chup(o) {
     var s = { p: o.p.slice() }; if (o.m) s.m = o.m.slice(); if (o.r) s.r = o.r.slice();
-    TRUONG.forEach(function (k) { if (o[k] !== undefined) s[k] = o[k]; }); return s;
+    TRUONG.forEach(function (k) { if (o[k] !== undefined) s[k] = o[k]; }); if (o.k === 't') s.a = o.a || 0; return s;
   }
   function dat(o, s) {
     o.p = s.p.slice(); if (s.m) o.m = s.m.slice(); if (s.r) o.r = s.r.slice();
-    TRUONG.forEach(function (k) { if (s[k] !== undefined) o[k] = s[k]; }); delete o._b;
+    TRUONG.forEach(function (k) { if (s[k] !== undefined) o[k] = s[k]; }); if (s.a !== undefined) o.a = s.a; delete o._b;
   }
   function nap(pk, rec) {
     Object.defineProperty(pk, '_sua', { value: { tat: pk.doiTuong, goc: {}, m: (rec && rec.m) || {}, ls: (rec && rec.ls) || [], thua0: pk.thua, so: null }, enumerable: false, configurable: true });
@@ -84,6 +84,11 @@ var SUA = (function () {
       for (i = 0; i < n; i++) { var a = a0 + ch * 2 * Math.PI * (i % nn) / nn; s.p[i0 + 2 * i] = r3(d.p[0] + d.r * Math.cos(a)); s.p[i0 + 2 * i + 1] = r3(d.p[1] + d.r * Math.sin(a)); }
       return s;
     }
+    // hai dinh nam trung cho: keo mot dinh thi dinh kia di cung, khong de lai mau thua
+    if (d.p.length === v0.p.length) {
+      var P0 = v0.p, dj = []; for (i = 0; i < P0.length; i += 2) if (Math.abs(d.p[i] - P0[i]) + Math.abs(d.p[i + 1] - P0[i + 1]) > 1e-9) dj.push(i);
+      if (dj.length < P0.length / 2) dj.forEach(function (k) { for (var j = 0; j < P0.length; j += 2) if (dj.indexOf(j) < 0 && gan(P0[j], P0[j + 1], P0[k], P0[k + 1], 0.002)) { d.p[j] = d.p[k]; d.p[j + 1] = d.p[k + 1]; } });
+    }
     var R = cacVong(o), dx = d.p[0] - v0.p[0], dy = d.p[1] - v0.p[1];
     if (d.p.length === v0.p.length && R.length > 1 && (dx || dy) && d.p.every(function (z, k) { return Math.abs(z - v0.p[k] - (k & 1 ? dy : dx)) < 1e-6; })) return doiCho(s, dx, dy);
     var q = tron(d.p); if (d.tr) q.push(q[0], q[1]);
@@ -151,6 +156,87 @@ var SUA = (function () {
       }
     });
     return kq;
+  }
+
+  // ---------- chu ghi kich thuoc canh doi theo canh ----------
+  // Chac la kich thuoc cua canh khi: so thap phan khop chieu dai cu, chu song song canh, nam sat canh, giua canh.
+  var RE_CANH = /^(\s*\(?)(\d{1,4})([.,])(\d{1,3})(\s*m?\s*\)?\s*)$/;
+  function doGoc(x) { x %= 180; if (x > 90) x -= 180; if (x <= -90) x += 180; return x; }
+  // chu o tai canh s: {t, c (lech co dau), h} hoac null
+  function batCanh(o, s, L) {
+    var m = o.m || o.p, dx = s[2] - s[0], dy = s[3] - s[1], g = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (Math.abs(doGoc((o.a || 0) - g)) > 3) return null;
+    var t = ((m[0] - s[0]) * dx + (m[1] - s[1]) * dy) / L / L, c = ((m[1] - s[1]) * dx - (m[0] - s[0]) * dy) / L;
+    return Math.abs(c) <= o.h * 2 && t > -0.05 && t < 1.05 ? { t: t, c: c } : null;
+  }
+  // ch: {so: trang thai moi} cua cac net. Tra ve {ch: them trang thai chu, doi: [[cu, moi]], khong: [chu de nguyen]}
+  function chuCanh(pk, ch, md) {
+    var S = pk._sua, kq = { ch: {}, doi: [], khong: [] }, M = [], canhCu = [], coRoi = {};
+    function them(a, b, c, d, mat) {
+      if (Math.hypot(c - a, d - b) < 0.05) return;
+      var k = [r3(a), r3(b)].join() < [r3(c), r3(d)].join() ? [r3(a), r3(b), r3(c), r3(d)] : [r3(c), r3(d), r3(a), r3(b)], j = k.join();
+      if (coRoi[j]) { if (!mat) coRoi[j].mat = false; return; }
+      canhCu.push(coRoi[j] = { s: k, mat: !!mat });
+    }
+    function anh(x, y) { for (var i = 0; i < M.length; i++) if (gan(x, y, M[i][0], M[i][1], 0.002)) return [M[i][2], M[i][3]]; return null; }
+    var net = Object.keys(ch).filter(function (i) { var o = S.tat[i]; return (o.k === 'l' || o.k === 'v') && !(o.k === 'l' && o.r && o.r.length === 1 && o.r[0] === 0 && o.p.length > 4); });
+    net.forEach(function (i) { var o = S.tat[i], s = ch[i]; if (s.x || s.p.length !== o.p.length) return; for (var v = 0; v + 1 < o.p.length; v += 2) if (Math.abs(o.p[v] - s.p[v]) + Math.abs(o.p[v + 1] - s.p[v + 1]) > 1e-9) M.push([o.p[v], o.p[v + 1], s.p[v], s.p[v + 1]]); });
+    net.forEach(function (i) {
+      var o = S.tat[i], s = ch[i], moi = {}, cu = [];
+      if (o.p.length >= 18 && cacVong(o).some(function (q) { return H.laTron(q, CH.kin(o)); })) return;
+      cacVong(o).forEach(function (q) { cu = cu.concat(H.doanCua(q, CH.kin(o))); });
+      if (!s.x && s.p.length === o.p.length) { cu.forEach(function (e) { if (anh(e[0], e[1]) || anh(e[2], e[3])) them(e[0], e[1], e[2], e[3]); }); return; }
+      function kh(e) { var a = r3(e[0]) + ',' + r3(e[1]), b = r3(e[2]) + ',' + r3(e[3]); return a < b ? a + ' ' + b : b + ' ' + a; }
+      if (!s.x) CH.vong({ k: o.k, p: s.p, r: s.r || o.r }).forEach(function (q) { H.doanCua(q, CH.kin(o)).forEach(function (e) { moi[kh(e)] = 1; }); });
+      cu.forEach(function (e) { if (!moi[kh(e)]) them(e[0], e[1], e[2], e[3], true); });
+    });
+    if (!md) (pk.thua || []).forEach(function (t) { t.v.forEach(function (q) { for (var i = 0; i + 3 < q.length; i += 2) if (anh(q[i], q[i + 1]) || anh(q[i + 2], q[i + 3])) them(q[i], q[i + 1], q[i + 2], q[i + 3]); }); });
+    if (!canhCu.length) return kq;
+    // nhan so thua, dien tich khong bao gio la kich thuoc canh
+    var X0 = Infinity, Y0 = Infinity, X1 = -Infinity, Y1 = -Infinity;
+    canhCu.forEach(function (e) { X0 = Math.min(X0, e.s[0], e.s[2]); X1 = Math.max(X1, e.s[0], e.s[2]); Y0 = Math.min(Y0, e.s[1], e.s[3]); Y1 = Math.max(Y1, e.s[1], e.s[3]); });
+    function laDt(o, v) { var m = o.m || o.p; return (pk.thua || []).some(function (t) { return Math.abs((t.dtN || t.dt) - v) < 0.06 && Math.hypot(t.x - m[0], t.y - m[1]) < o.h * 4; }); }
+    S.tat.forEach(function (o, i) {
+      if (o.k !== 't' || (o.md || 0) !== md || ch[i] || (S.m[i] && S.m[i].x)) return;
+      var m = o.m || o.p, h2 = o.h * 2; if (m[0] < X0 - h2 || m[0] > X1 + h2 || m[1] < Y0 - h2 || m[1] > Y1 + h2) return;
+      var w = RE_CANH.exec(o.t); if (!w) return;
+      var v = parseFloat(w[2] + '.' + w[4]), n = w[4].length, dung = 0.6 * Math.pow(10, -n) + 0.003, hay = [], ganDo = false;
+      if (!(v > 0) || laDt(o, v)) return;
+      canhCu.forEach(function (e) {
+        var L = Math.hypot(e.s[2] - e.s[0], e.s[3] - e.s[1]), b = batCanh(o, e.s, L); if (!b) return;
+        if (Math.abs(L - v) <= dung && b.t > 0.15 && b.t < 0.85) hay.push({ e: e, b: b, L: L }); else if (Math.abs(L - v) <= Math.max(0.3, L * 0.05)) ganDo = true; // gan bang chieu dai cu: co the la kich thuoc do tay
+      });
+      if (!hay.length) { if (ganDo && !ganCanhKhac(pk, o, v, dung, md, coRoi)) kq.khong.push(o.t.trim()); return; }
+      // hai canh khac nhau cung khop thi khong chac
+      hay.sort(function (a, b) { return Math.abs(a.b.c) - Math.abs(b.b.c); });
+      if (hay.length > 1 && Math.abs(hay[1].b.c) - Math.abs(hay[0].b.c) < o.h * 0.3 && Math.abs(hay[1].L - hay[0].L) > 0.002) { kq.khong.push(o.t.trim()); return; }
+      var z = hay[0]; if (z.e.mat) { kq.khong.push(o.t.trim()); return; }
+      var c0 = z.e.s, a1 = anh(c0[0], c0[1]) || [c0[0], c0[1]], b1 = anh(c0[2], c0[3]) || [c0[2], c0[3]], L1 = Math.hypot(b1[0] - a1[0], b1[1] - a1[1]); if (L1 < 0.01) { kq.khong.push(o.t.trim()); return; }
+      var xoay = Math.atan2(b1[1] - a1[1], b1[0] - a1[0]) - Math.atan2(c0[3] - c0[1], c0[2] - c0[0]), ux = (b1[0] - a1[0]) / L1, uy = (b1[1] - a1[1]) / L1, s = chup(o);
+      s.t = w[1] + L1.toFixed(n).replace('.', w[3]) + w[5];
+      var tl = s.t.length / o.t.length, g0 = (o.a || 0) * Math.PI / 180, g1 = g0 + xoay, mx = a1[0] + ux * L1 * z.b.t - uy * z.b.c, my = a1[1] + uy * L1 * z.b.t + ux * z.b.c;
+      if (o.L) s.L = r3(o.L * tl);
+      if (o.m) {
+        // diem dat chu xoay quanh tam chu, dan theo do dai chu moi
+        var px = o.p[0] - o.m[0], py = o.p[1] - o.m[1], d = (px * Math.cos(g0) + py * Math.sin(g0)) * tl, q = py * Math.cos(g0) - px * Math.sin(g0);
+        s.p[0] = r3(mx + d * Math.cos(g1) - q * Math.sin(g1)); s.p[1] = r3(my + d * Math.sin(g1) + q * Math.cos(g1)); s.m = [r3(mx), r3(my)];
+      } else { s.p[0] = r3(mx); s.p[1] = r3(my); }
+      if (Math.abs(xoay) > 1e-7) { var a = ((o.a || 0) + xoay * 180 / Math.PI) % 360; s.a = Math.round((a < 0 ? a + 360 : a) * 1e4) / 1e4; }
+      kq.ch[i] = s; if (s.t !== o.t) kq.doi.push([o.t.trim(), s.t.trim()]);
+    });
+    return kq;
+  }
+  // chu nay khop mot canh khac khong bi sua: no la kich thuoc cua canh do, khong can bao
+  function ganCanhKhac(pk, o, v, dung, md, bo) {
+    var m = o.m || o.p, r = o.h * 2;
+    return pk.doiTuong.some(function (d) {
+      if ((d.k !== 'l' && d.k !== 'v') || d.f || (d.md || 0) !== md) return false;
+      var b = d._b || hopCua(d.p); if (b[0] > m[0] + r || b[2] < m[0] - r || b[1] > m[1] + r || b[3] < m[1] - r) return false;
+      return cacVong(d).some(function (q) { return H.doanCua(q, CH.kin(d)).some(function (e) {
+        var k = [r3(e[0]), r3(e[1])].join() < [r3(e[2]), r3(e[3])].join() ? [r3(e[0]), r3(e[1]), r3(e[2]), r3(e[3])] : [r3(e[2]), r3(e[3]), r3(e[0]), r3(e[1])];
+        if (bo[k.join()]) return false; var L = Math.hypot(e[2] - e[0], e[3] - e[1]); return Math.abs(L - v) <= dung && !!batCanh(o, e, L);
+      }); });
+    });
   }
 
   // ---------- thua theo kip net da sua ----------
@@ -232,6 +318,6 @@ var SUA = (function () {
     Object.keys(rec.m).forEach(function (k) { mot(rec.m[k]); }); rec.ls.forEach(function (b) { Object.keys(b.t).forEach(function (k) { mot(b.t[k]); }); });
     return rec;
   }
-  return { nap: nap, ghiRa: ghiRa, soCua: soCua, doi: doi, lui: lui, dem: dem, chup: chup, vo: vo, trangThai: trangThai, canh: canh, noi: noi, ghepThua: ghepThua, datThua: datThua, soThua: soThua, tyLe: tyLe, dtVong: dtVong };
+  return { nap: nap, ghiRa: ghiRa, soCua: soCua, doi: doi, lui: lui, dem: dem, chup: chup, vo: vo, trangThai: trangThai, canh: canh, noi: noi, chuCanh: chuCanh, ghepThua: ghepThua, datThua: datThua, soThua: soThua, tyLe: tyLe, dtVong: dtVong };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = SUA;

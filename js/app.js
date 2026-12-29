@@ -1,7 +1,7 @@
 // LandView 2.2 - giao dien chinh
 (function () {
   'use strict';
-  var PHIEN_BAN = '2.8.2';
+  var PHIEN_BAN = '2.9.0';
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function so(x, d) { return (+x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
@@ -203,7 +203,7 @@
     var than = '<ul class="dsNho">' + [
       ['ttgoi', 'caiDat', 'Thông tin bản vẽ: tên, kinh tuyến trục, đơn vị'], ['toi', 'toaDo', 'Đi tới tọa độ X Y'], ['timdiem', 'dan', 'Dẫn tới tọa độ X Y bằng GPS'], ['gmap', 'xe', 'Dẫn đường tới bản vẽ bằng Google Maps'], ['txt', 'nhap', 'Nhập điểm khống chế TXT, CSV'],
       ['kml', 'banDo', 'Lớp KML, KMZ'], ['diem', 'danhSach', 'Điểm đo hiện trường, xuất TXT, CSV, DXF'], ['maythu', 'bt', 'Máy thu GNSS RTK qua Bluetooth'], ['nenoff', 'banDo', 'Nền bản đồ offline'],
-      ['hc', 'gps', 'Hiệu chỉnh GPS theo điểm đã biết'], ['saveas', 'luu', 'Save as: lưu bản vẽ ra DXF, DWG, DGN'], V.goi && SUA.dem(V.goi) ? ['dasua', 'lui', 'Phần đã sửa: ' + SUA.dem(V.goi) + ' đối tượng, lùi hoặc khôi phục'] : V.goi && V.goi._sua && V.goi._sua.ls.length ? ['dasua', 'lui', 'Lùi lại phần sửa trước'] : null,
+      ['hc', 'gps', 'Hiệu chỉnh GPS theo điểm đã biết'], ['saveas', 'luu', 'Save as: lưu bản vẽ ra DXF, DWG, DGN, KMZ'], V.goi && SUA.dem(V.goi) ? ['dasua', 'lui', 'Phần đã sửa: ' + SUA.dem(V.goi) + ' đối tượng, lùi hoặc khôi phục'] : V.goi && V.goi._sua && V.goi._sua.ls.length ? ['dasua', 'lui', 'Lùi lại phần sửa trước'] : null,
       ['xuatghi', 'anh', 'Xuất ghi chú, hình vẽ kèm ảnh (ZIP)']
     ].filter(Boolean).map(function (l) { return '<li class="lenh" data-m="' + l[0] + '"><i data-ic="' + l[1] + '"></i>' + l[2] + '</li>'; }).join('') + '</ul>';
     sheet({ loai: 'chinh', dau: dau, than: than, dong: false, sau: function (e) { ganLenh(e); } });
@@ -624,7 +624,7 @@
   function taoTrong(ten, k, e, ng) {
     var g = [Math.floor(e[0] / 1000) * 1000, Math.floor(e[1] / 1000) * 1000];
     var p = { dinhDang: 'HDG1', ten: ten, nguon: '', tu: 'trong', ktt: k, goc: g, cad: { nen: '#000000' }, lop: [], doiTuong: [], thua: [] };
-    Promise.resolve(LVB.tuGoi(p)).then(function (u) {
+    return Promise.resolve(LVB.tuGoi(p)).then(function (u) {
       return luuGoi(ten, u, p, { nguonKtt: ng || '' });
     }).then(function () { if (V.nen === 'khong') { V.nen = 've_tinh'; luuCd('nen', V.nen); } V.den(e[0] - g[0], e[1] - g[1], 2); });
   }
@@ -761,7 +761,11 @@
     Kho.luu('sua', SUA.ghiRa(V.goi, G.id)).catch(function (e) { tb('Không lưu được phần sửa: ' + e.message, 5000); });
     return SUA.soThua(cu, V.goi.thua);
   }
-  function buocSua(ten, ch) { var cu = V.goi.thua; SUA.doi(V.goi, ten, ch); return sauSua(cu); }
+  function buocSua(ten, ch, canh) {
+    var cu = V.goi.thua, c = canh ? SUA.chuCanh(V.goi, ch, V.model) : null, bc;
+    if (c) Object.keys(c.ch).forEach(function (i) { ch[i] = c.ch[i]; });
+    SUA.doi(V.goi, ten, ch); bc = sauSua(cu); bc.canh = c; return bc;
+  }
   function luiGoc() { var cu = V.goi.thua, b = SUA.lui(V.goi); return b ? { b: b, bc: sauSua(cu) } : null; }
   function chuThua(bc) {
     if (!bc) return '';
@@ -769,6 +773,8 @@
     var s = [];
     if (bc.doi.length) s.push(liet(bc.doi.map(function (d) { return 'Thửa ' + d[1].so + ': ' + so(d[0].dt, 1) + ' thành ' + so(d[1].dt, 1) + ' m²'; })));
     if (bc.mat.length) s.push('Không còn kín: ' + liet(bc.mat.map(function (t) { return 'thửa ' + t.so; })));
+    if (bc.canh && bc.canh.doi.length) s.push('Chữ cạnh: ' + bc.canh.doi.slice(0, 4).map(function (d) { return d[0] + ' thành ' + d[1]; }).join(', ') + (bc.canh.doi.length > 4 ? ' và ' + (bc.canh.doi.length - 4) + ' chữ nữa' : ''));
+    if (bc.canh && bc.canh.khong.length) s.push('Chữ cạnh để nguyên, bạn xem lại: ' + bc.canh.khong.slice(0, 5).join(', ') + (bc.canh.khong.length > 5 ? '...' : ''));
     if (bc.moi.length) s.push('Có thêm: ' + liet(bc.moi.map(function (t) { return 'thửa ' + t.so + ' (' + so(t.dt, 1) + ' m²)'; })));
     return s.join('\n');
   }
@@ -776,7 +782,7 @@
   function xoaGoc(o) {
     var ten = tenDt(o), ch = {}; ch[SUA.soCua(V.goi, o)] = { x: 1 };
     if (cheDo) { CV.boSua(); datCheDo(''); }
-    thuaChon = dtChon = null; var bc = buocSua('Xóa ' + ten, ch), t = chuThua(bc);
+    thuaChon = dtChon = null; var bc = buocSua('Xóa ' + ten, ch, o.k !== 't'), t = chuThua(bc);
     sheet({ loai: 'daXoa', dau: '<div class="td1">Đã xóa ' + esc(ten) + '</div>' + (t ? '<div class="td2">' + esc(t) + '</div>' : ''), nut: [['Khôi phục', function () { luiGoc(); if (V.goi.doiTuong.indexOf(o) >= 0) chonDt(o); else anThanh(); }, '', 'lui'], ['Xong', anThanh, 'p', 'xong']] });
   }
   // cac ham cve.js goi khi hinh dang sua la doi tuong goc
@@ -785,7 +791,7 @@
       var o = d._o, ch = {}, s = SUA.trangThai(d);
       if (!d.loai && noiDinh()) SUA.noi(GOC0.canh(d, p0), p0, d.p, d.dong).forEach(function (q) { ch[SUA.soCua(V.goi, q.o)] = q.s; });
       ch[SUA.soCua(V.goi, o)] = s; V.truDt = null;
-      hienSua = buocSua('Sửa ' + tenDt(o), ch); return SUA.vo(o, 0, 0, d.kv);
+      hienSua = buocSua('Sửa ' + tenDt(o), ch, o.k !== 't'); return SUA.vo(o, 0, 0, d.kv);
     },
     lui: function (d) { var r = luiGoc(); hienSua = r && r.bc; return SUA.vo(d._o, 0, 0, d.kv); },
     canh: function (d, p0) {
@@ -1771,10 +1777,18 @@
     if (f.meth === 0) return Promise.resolve(new TextDecoder().decode(data));
     return new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
   }
+  // chua mo ban ve nao: tao ban ve trong ngay cho co file KMZ, KTT lay theo kinh do
+  function goiChoKml(t, ten) {
+    if (G) return Promise.resolve(t);
+    var m = /<coordinates>\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)/.exec(t), lo = m ? +m[1] : NaN, la = m ? +m[2] : NaN;
+    if (!isFinite(lo) || !isFinite(la)) return Promise.reject(new Error('không có tọa độ trong file'));
+    var k = kttHopLe(cd().ktt), ng = 'truoc';
+    if (!k || Math.abs(k - lo) > 1.5) { k = 105; dsKtt().forEach(function (v) { if (Math.abs(v - lo) < Math.abs(k - lo)) k = v; }); ng = 'macdinh'; }
+    return taoTrong(ten.replace(/\.[^.]+$/, ''), k, VN2000.wgs2vn(la, lo, k), ng).then(function () { return t; });
+  }
   function nhapKml(file) {
-    if (!canGoi()) return;
     var pr = /\.kmz$/i.test(file.name) ? file.arrayBuffer().then(giaiNenZip) : file.text();
-    pr.then(function (t) {
+    pr.then(function (t) { return goiChoKml(t, file.name); }).then(function (t) {
       var d = new DOMParser().parseFromString(t, 'application/xml'), g = goc(), k = ktt(), items = [];
       function toaDo(s) { var a = []; s.trim().split(/\s+/).forEach(function (q) { var c = q.split(','); var lon = +c[0], lat = +c[1]; if (isFinite(lon) && isFinite(lat)) { var e = VN2000.wgs2vn(lat, lon, k); a.push(+(e[0] - g[0]).toFixed(3), +(e[1] - g[1]).toFixed(3)); } }); return a; }
       d.querySelectorAll('Placemark').forEach(function (pm) {
@@ -1795,8 +1809,7 @@
     }).catch(function (e) { tb('Lỗi đọc KML: ' + e.message, 4000); });
   }
   function quanLyKml() {
-    if (!canGoi()) return;
-    if (!dsKml.length) { $('fKml').value = ''; $('fKml').click(); return; }
+    if (!G || !dsKml.length) { $('fKml').value = ''; $('fKml').click(); return; }
     hop('<h3>Lớp KML</h3><ul class="ds">' + dsKml.map(function (r, i) { return '<li><div class="t">' + esc(r.ten) + '<br><small>' + r.items.length + ' đối tượng</small></div><button class="n d" data-i="' + i + '">Xóa</button></li>'; }).join('') + '</ul><div class="hang"><button class="n p" id="kmD">Đóng</button><button class="n" id="kmT">Nhập thêm</button></div>', function (e) {
       $('kmD').onclick = dong; $('kmT').onclick = function () { dong(); $('fKml').value = ''; $('fKml').click(); };
       e.querySelectorAll('[data-i]').forEach(function (b) { b.onclick = function () { var r = dsKml[+b.dataset.i]; Kho.xoa('kml', r.id).then(function () { dsKml.splice(+b.dataset.i, 1); V.ve(); quanLyKml(); }); }; });
@@ -1871,17 +1884,39 @@
       });
     }).catch(function (e) { tb('Không lưu được: ' + (e && e.message || e), 5000); });
   }
+  // KMZ: net, chu theo lop, thua va diem co ten, doi sang WGS-84 theo KTT cua ban ve
+  function ghiKmz(ten) {
+    if (!ktt()) { tb('Bản vẽ chưa có kinh tuyến trục nên chưa đổi sang KMZ được', 4000); return Promise.resolve(); }
+    tb('Đang ghi KMZ...', 0);
+    return napGhi().then(function () { return window.KMLG || napScript('js/kml.js'); }).then(function () { return new Promise(function (ok) { setTimeout(ok, 30); }); }).then(function () {
+      var p = V.goi, g = goc(), T = phanThem(false), diem = [];
+      T.ds = T.ds.filter(function (o) { return o.k !== 'p' && (o.k !== 't' || o.l === 0); });
+      function them(ten2, x, y, mo) { diem.push({ ten: ten2, x: x, y: y, mo: mo || '' }); }
+      dsDs.forEach(function (d) { them(d.ten, d.x, d.y, 'Điểm khống chế'); });
+      dsDiem.forEach(function (d) { them(d.so + (d.ma ? ' ' + d.ma : ''), d.Y, d.X, 'X ' + f3(d.X) + ', Y ' + f3(d.Y) + (d.H != null ? ', H ' + f3(d.H) : '')); });
+      dsGhi.forEach(function (d) { them(String(d.t || 'Ghi chú').split('\n')[0], g[0] + d.x, g[1] + d.y, d.t); });
+      dsKml.forEach(function (r) { r.items.forEach(function (it) { if (it.k === 'p') them(it.ten || '', g[0] + it.p[0], g[1] + it.p[1]); }); });
+      var m = window.GHI.chuan([{ ds: p.doiTuong.filter(function (o) { return (o.md || 0) === V.model; }), lop: p.lop || [], goc: g }, T], p.tu);
+      if (!m.E.length && !diem.length) { tb('Bản vẽ chưa có nét nào để lưu', 3500); return; }
+      var thua = V.model ? [] : p.thua.map(function (t) { return { ten: tenThua(t), mo: 'Diện tích ' + so(t.dt, 1) + ' m²' + (t.md ? ', đất ' + t.md : ''), v: t.v.map(function (q) { return q.map(function (z, i) { return z + g[i & 1]; }); }) }; });
+      var u = new TextEncoder().encode(window.KMLG.ghi(m, { ten: ten, ktt: ktt(), thua: thua, diem: diem })), nen = null;
+      try { nen = new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer(); } catch (e) { nen = Promise.resolve(null); }
+      return nen.catch(function () { return null; }).then(function (d) {
+        return chiaSe(ten + '.kmz', new Blob([taoZip([{ ten: 'doc.kml', u: u, d: d ? new Uint8Array(d) : null }])], { type: 'application/vnd.google-earth.kmz' }));
+      });
+    }).catch(function (e) { tb('Không lưu được: ' + (e && e.message || e), 5000); });
+  }
   function saveAs() {
     if (!canGoi()) return;
     var tenC = String(G.ten || 'banve').replace(/\.(dgn|dwg|dxf)$/i, '') + '_LV';
     hop('<h3>Save as</h3><label>Tên file</label><input id="saTen" type="text" value="' + esc(tenC) + '">' +
-      '<div class="hangNut deu" id="saLoai" style="padding:0;margin-top:12px"><button class="n" data-l="dxf">DXF</button><button class="n" data-l="dwg">DWG</button><button class="n" data-l="dgn">DGN</button></div>' +
+      '<div class="hangNut deu bon" id="saLoai" style="padding:0;margin-top:12px"><button class="n" data-l="dxf">DXF</button><button class="n" data-l="dwg">DWG</button><button class="n" data-l="dgn">DGN</button><button class="n" data-l="kmz">KMZ</button></div>' +
       (V.goi.thua.length ? '<div class="lop"><input type="checkbox" id="saThua"><label for="saThua">Kèm ranh thửa LandView dựng (lớp LV_THUA)</label></div>' : '') +
-      '<p class="goi">Lưu cả bản vẽ, hình bạn vẽ, ghi chú và điểm đo. DWG là bản 2000, DGN là bản V7.</p>' +
+      '<p class="goi">Lưu cả bản vẽ, hình bạn vẽ, ghi chú và điểm đo. DWG là bản 2000, mở được từ AutoCAD 2000 trở lên. DGN là bản V7. KMZ để xem bằng Google Earth.</p>' +
       '<div class="hang"><button class="n p" id="saHuy">Hủy</button></div>', function (e) {
         $('saHuy').onclick = dong;
         e.querySelectorAll('[data-l]').forEach(function (b) { b.onclick = function () {
-          var ten = $('saTen').value.trim().replace(/[\\/:*?"<>|]/g, '_').replace(/\.(dgn|dwg|dxf)$/i, '') || tenC, th = $('saThua') && $('saThua').checked; dong(); ghiFile(b.dataset.l, ten, th);
+          var ten = $('saTen').value.trim().replace(/[\\/:*?"<>|]/g, '_').replace(/\.(dgn|dwg|dxf|kmz)$/i, '') || tenC, th = $('saThua') && $('saThua').checked; dong(); if (b.dataset.l === 'kmz') ghiKmz(ten); else ghiFile(b.dataset.l, ten, th);
         }; });
       });
   }
@@ -1892,19 +1927,19 @@
     var r = 0xFFFFFFFF; for (var i = 0; i < u.length; i++) r = BANG_CRC[(r ^ u[i]) & 255] ^ (r >>> 8); return (r ^ 0xFFFFFFFF) >>> 0;
   }
   function taoZip(tep) {
-    // tep: [{ten, u: Uint8Array}], luu khong nen (anh da nen san), ten UTF-8
+    // tep: [{ten, u: Uint8Array, d: ban nen deflate neu co}], anh da nen san thi luu thang, ten UTF-8
     var phan = [], trungTam = [], vt = 0, enc = new TextEncoder(), d = new Date();
     var gio = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), ngay = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
     tep.forEach(function (f) {
-      var tn = enc.encode(f.ten), crc = crc32(f.u), h = new DataView(new ArrayBuffer(30));
-      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, gio, true); h.setUint16(12, ngay, true);
-      h.setUint32(14, crc, true); h.setUint32(18, f.u.length, true); h.setUint32(22, f.u.length, true); h.setUint16(26, tn.length, true); h.setUint16(28, 0, true);
-      phan.push(h.buffer, tn, f.u);
+      var tn = enc.encode(f.ten), crc = crc32(f.u), dl = f.d || f.u, pp = f.d ? 8 : 0, h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, pp, true); h.setUint16(10, gio, true); h.setUint16(12, ngay, true);
+      h.setUint32(14, crc, true); h.setUint32(18, dl.length, true); h.setUint32(22, f.u.length, true); h.setUint16(26, tn.length, true); h.setUint16(28, 0, true);
+      phan.push(h.buffer, tn, dl);
       var c = new DataView(new ArrayBuffer(46));
-      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint16(12, gio, true); c.setUint16(14, ngay, true);
-      c.setUint32(16, crc, true); c.setUint32(20, f.u.length, true); c.setUint32(24, f.u.length, true); c.setUint16(28, tn.length, true); c.setUint32(42, vt, true);
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, pp, true); c.setUint16(12, gio, true); c.setUint16(14, ngay, true);
+      c.setUint32(16, crc, true); c.setUint32(20, dl.length, true); c.setUint32(24, f.u.length, true); c.setUint16(28, tn.length, true); c.setUint32(42, vt, true);
       trungTam.push(c.buffer, tn);
-      vt += 30 + tn.length + f.u.length;
+      vt += 30 + tn.length + dl.length;
     });
     var kt = trungTam.reduce(function (a, x) { return a + x.byteLength; }, 0), e = new DataView(new ArrayBuffer(22));
     e.setUint32(0, 0x06054b50, true); e.setUint16(8, tep.length, true); e.setUint16(10, tep.length, true); e.setUint32(12, kt, true); e.setUint32(16, vt, true);
@@ -2039,19 +2074,29 @@
   };
 
   // ---------- lop phu ----------
+  var khungKml = new WeakMap();
   V.phu.push(function (c) {
     var g = goc();
     function duong(p, dong) { c.beginPath(); for (var i = 0; i < p.length; i += 2) { var q = V.toScr(p[i], p[i + 1]); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); } if (dong) c.closePath(); }
     var coChu = document.body.classList.contains('ngoai') ? 15 : 12;
     function nhan(s, x, y, mau) { c.font = (coChu > 12 ? 'bold ' : '') + coChu + 'px Arial'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(s, x, y); c.fillStyle = mau || '#fff'; c.fillText(s, x, y); }
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    dsKml.forEach(function (r) {
-      r.items.forEach(function (it) {
-        c.strokeStyle = '#ff40ff'; c.lineWidth = 2;
-        if (it.k === 'p') { var q = V.toScr(it.p[0], it.p[1]); c.beginPath(); c.arc(q[0], q[1], 4, 0, 7); c.stroke(); if (it.ten && V.s > 0.5) nhan(it.ten, q[0] + 6, q[1] - 4, '#ff9cff'); }
-        else { duong(it.p, it.k === 'v'); c.stroke(); }
+    if (dsKml.length) {
+      // chi ve phan trong khung nhin, gop mot net; file lon van keo muot
+      var kv = V.vung(), diemK = [], KB = khungKml;
+      c.strokeStyle = '#ff40ff'; c.lineWidth = 2; c.beginPath();
+      dsKml.forEach(function (r) {
+        r.items.forEach(function (it) {
+          var p = it.p, i, q; if (it.k === 'p') { if (p[0] >= kv[0] && p[0] <= kv[2] && p[1] >= kv[1] && p[1] <= kv[3]) diemK.push(it); return; }
+          var b = KB.get(it); if (!b) KB.set(it, b = V.bb(p));
+          if (b[0] > kv[2] || b[2] < kv[0] || b[1] > kv[3] || b[3] < kv[1] || Math.max(b[2] - b[0], b[3] - b[1]) * V.s < 0.7) return;
+          for (i = 0; i < p.length; i += 2) { q = V.toScr(p[i], p[i + 1]); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); } if (it.k === 'v') c.closePath();
+        });
       });
-    });
+      c.stroke();
+      if (diemK.length <= 1500) { c.beginPath(); diemK.forEach(function (it) { var q = V.toScr(it.p[0], it.p[1]); c.moveTo(q[0] + 4, q[1]); c.arc(q[0], q[1], 4, 0, 7); }); c.stroke(); }
+      if (diemK.length <= 300) diemK.forEach(function (it) { if (it.ten && V.s > 0.5) { var q = V.toScr(it.p[0], it.p[1]); nhan(it.ten, q[0] + 6, q[1] - 4, '#ff9cff'); } });
+    }
     CV.ve(c, nhan);
     if (dtChon && !V.lopAn[dtChon.l] && (dtChon.md || 0) === V.model) {
       var net = dtChon.k === 't' ? [CHON.khungChu(dtChon, 4 / V.s)] : dtChon.k === 'a' ? [[dtChon._b[0], dtChon._b[1], dtChon._b[2], dtChon._b[1], dtChon._b[2], dtChon._b[3], dtChon._b[0], dtChon._b[3]]] : CHON.vong(dtChon), kin = dtChon.k === 't' || dtChon.k === 'a' || CHON.kin(dtChon);

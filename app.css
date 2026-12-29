@@ -321,3 +321,4 @@ button.dong b.phu{margin-left:auto;font-weight:500;color:var(--phu);font-size:ca
 .hangNut.hai{grid-template-columns:1fr 1fr}
 .hangNut.mot .n,.hangNut.hai .n{width:100%;min-width:0}
 .theGoi .hangNut.mot,#goiDang .hangNut.mot{padding:0;margin-top:8px}
+.hangNut.deu.bon{grid-template-columns:repeat(4,minmax(0,1fr))}
