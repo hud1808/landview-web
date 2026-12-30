@@ -1,7 +1,7 @@
 // LandView 2.2 - giao dien chinh
 (function () {
   'use strict';
-  var PHIEN_BAN = '2.10.0';
+  var PHIEN_BAN = '2.11.0';
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function so(x, d) { return (+x).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d }); }
@@ -56,7 +56,7 @@
   }
   function chiaSeChu(tieuDe, s) {
     if (window.HDAndroid && window.HDAndroid.chiaSeChu) { window.HDAndroid.chiaSeChu(tieuDe, s); return; }
-    if (navigator.share) { navigator.share({ title: tieuDe, text: s }).catch(function () { }); return; }
+    if (navigator.share) { navigator.share({ title: tieuDe, text: s }).catch(function (e) { if (!e || e.name !== 'AbortError') chep(s); }); return; }
     chep(s);
   }
   function rung(ms) { if (cd().rung === false || !navigator.vibrate) return; try { navigator.vibrate(ms); } catch (e) { } }
@@ -138,6 +138,12 @@
     var u = linkDuong(p[0], p[1]);
     if (window.HDAndroid) { location.href = u; return; }
     var a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+  }
+  // chia se vi tri: lien ket ghim dung diem tren Google Maps, gui qua bang chia se cua may
+  function linkGhim(x, y) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(latlon(x, y).replace(' ', '')); }
+  function chiaSeViTri(p, ten) {
+    if (V.goi && !V.goi.ktt) { tb('Bản vẽ chưa có kinh tuyến trục nên chưa chia sẻ vị trí được', 3500); return; }
+    chiaSeChu('Chia sẻ vị trí', (ten || 'Vị trí trên Google Maps') + '\n' + linkGhim(p[0], p[1]));
   }
   function latlon(x, y) { var g = goc(), l = VN2000.vn2wgs(g[0] + x, g[1] + y, ktt()); return l[0].toFixed(7) + ', ' + l[1].toFixed(7); }
 
@@ -932,6 +938,7 @@
   }
   function chiaSeThua(t) {
     hop('<h3>Chia sẻ ' + esc(tenThua(t)) + '</h3><ul class="ds">' +
+      '<li data-s="viTri"><div class="t"><b>Vị trí trên Google Maps</b><br><small>Gửi link, người nhận bấm vào là mở đúng thửa</small></div></li>' +
       '<li data-s="anh"><div class="t"><b>Ảnh sơ đồ và bảng tọa độ</b><br><small>Gửi qua Zalo, Messenger, in ra xem ngoài thực địa</small></div></li>' +
       '<li data-s="chu"><div class="t"><b>Tin nhắn văn bản</b><br><small>Diện tích, loại đất, bảng tọa độ dạng chữ</small></div></li>' +
       '<li data-s="txt"><div class="t"><b>File TXT tọa độ</b><br><small>Điểm, X, Y, cạnh, mở được bằng Excel, máy toàn đạc</small></div></li></ul>' +
@@ -940,7 +947,8 @@
         e.querySelectorAll('[data-s]').forEach(function (li) {
           li.onclick = function () {
             var s = li.dataset.s; dong();
-            if (s === 'anh') anhThua(t);
+            if (s === 'viTri') chiaSeViTri([t.x, t.y], tenThua(t).replace(' · ', ', '));
+            else if (s === 'anh') anhThua(t);
             else if (s === 'chu') chiaSeChu(tenThua(t), vanBanThua(t));
             else chiaSe('Thua_' + t.so + (t.to ? '_to' + t.to : '') + '.txt', new Blob([txtThua(t)], { type: 'text/plain' }));
           };
@@ -1030,7 +1038,7 @@
   function diemToaDo(p) {
     tamDiem = p; V.ve();
     var g = goc(), X = f3(g[1] + p[1]), Y = f3(g[0] + p[0]);
-    var nut = [['Chép', function () { chep(X + '\t' + Y); }, 'p', 'chep'], ['Dẫn tới', function () { batTimDiem(p, 'Điểm X ' + X + ' Y ' + Y); }, '', 'dan'], ['Dẫn đường', function () { danDuong(p); }, 'p', 'xe'], ['Ghi chú', function () { moGhi({ x: p[0], y: p[1], anh: [] }); }, 'p', 'ghi']];
+    var nut = [['Chép', function () { chep(X + '\t' + Y); }, 'p', 'chep'], ['Chia sẻ', function () { chiaSeViTri(p); }, 'p', 'chiaSe'], ['Dẫn tới', function () { batTimDiem(p, 'Điểm X ' + X + ' Y ' + Y); }, '', 'dan'], ['Dẫn đường', function () { danDuong(p); }, 'p', 'xe'], ['Ghi chú', function () { moGhi({ x: p[0], y: p[1], anh: [] }); }, 'p', 'ghi']];
     if (cheDo === 'td') { var n = nutToaDo(); nut.push(n[2]); }
     sheet({ loai: 'diem', dau: '<div class="td1">Điểm đã chọn</div><div class="xy">X: ' + X + '<br>Y: ' + Y + '</div><div class="td2">' + latlon(p[0], p[1]) + ' (WGS-84)</div>', nut: nut });
   }
@@ -1119,11 +1127,12 @@
     ghiDangSua = gc;
     var h = '<h3>Ghi chú</h3><div class="goi">' + XY(gc.x, gc.y) + '<br>' + latlon(gc.x, gc.y) + (gc.luc ? '<br>' + new Date(gc.luc).toLocaleString('vi-VN') : '') + '</div>' +
       '<label>Nội dung</label><textarea id="gND">' + esc(gc.t || '') + '</textarea><div class="anh" id="gAnh"></div>' +
-      '<div class="hang"><button class="n p" id="gChup">Thêm ảnh</button>' + (gc.id ? '<button class="n p" id="gDuong">Dẫn đường</button><button class="n d" id="gXoa">Xóa</button>' : '') + '<button class="n p" id="gHuy">Hủy</button><button class="n" id="gLuu">Lưu</button></div>';
+      '<div class="hang"><button class="n p" id="gChup">Thêm ảnh</button>' + (gc.id ? '<button class="n p" id="gDuong">Dẫn đường</button><button class="n p" id="gChia">Chia sẻ vị trí</button><button class="n d" id="gXoa">Xóa</button>' : '') + '<button class="n p" id="gHuy">Hủy</button><button class="n" id="gLuu">Lưu</button></div>';
     hop(h, function () {
       veAnh();
       $('gChup').onclick = function () { $('fAnh').value = ''; $('fAnh').click(); };
       $('gHuy').onclick = function () { ghiDangSua = null; dong(); };
+      if ($('gChia')) $('gChia').onclick = function () { chiaSeViTri([gc.x, gc.y], $('gND').value.trim().split('\n')[0].slice(0, 80)); };
       if ($('gDuong')) $('gDuong').onclick = function () { danDuong([gc.x, gc.y]); };
       if ($('gXoa')) $('gXoa').onclick = function () { if (!confirm('Xóa ghi chú này?')) return; Kho.xoa('ghi', gc.id).then(function () { dsGhi = dsGhi.filter(function (x) { return x.id !== gc.id; }); dong(); V.ve(); }); };
       $('gLuu').onclick = function () {
@@ -1497,7 +1506,7 @@
   function hienDiemDo(d) {
     var g = goc(), p = [d.Y - g[0], d.X - g[1]];
     sheet({ loai: 'dd', dau: '<div class="hang1"><div class="td1">Điểm ' + esc(d.so) + (d.ma ? ' · ' + esc(d.ma) : '') + '</div><div class="dtSo ' + (d.q === 4 ? 'tot' : d.q === 5 ? 'vua' : 'kem') + '">' + esc(d.nguon === 'bt' ? d.fix : 'GPS') + '<small>±' + fAcc(d.acc) + '</small></div></div><div class="td2 mot so">X ' + f3(d.X) + '  Y ' + f3(d.Y) + (d.H != null ? '  H ' + d.H.toFixed(2) : '') + '</div>',
-      nut: [['Dẫn tới', function () { batTimDiem(p, 'Điểm ' + d.so); }, '', 'dan'], ['Dẫn đường', function () { danDuong(p); }, 'p', 'xe'], ['Sửa', function () { suaDiem(d); }, 'p', 've'], ['Chép', function () { chep(d.so + '\t' + f3(d.X) + '\t' + f3(d.Y) + (d.H != null ? '\t' + d.H.toFixed(3) : '')); }, 'p', 'chep'], ['Danh sách', dsDiemMo, 'p', 'danhSach']] });
+      nut: [['Dẫn tới', function () { batTimDiem(p, 'Điểm ' + d.so); }, '', 'dan'], ['Dẫn đường', function () { danDuong(p); }, 'p', 'xe'], ['Chia sẻ', function () { chiaSeViTri(p, 'Điểm ' + d.so); }, 'p', 'chiaSe'], ['Sửa', function () { suaDiem(d); }, 'p', 've'], ['Chép', function () { chep(d.so + '\t' + f3(d.X) + '\t' + f3(d.Y) + (d.H != null ? '\t' + d.H.toFixed(3) : '')); }, 'p', 'chep'], ['Danh sách', dsDiemMo, 'p', 'danhSach']] });
   }
 
   // ---------- nen ban do offline ----------
@@ -2071,7 +2080,7 @@
     if (dk) {
       var pk = [dk.x - g0[0], dk.y - g0[1]];
       sheet({ loai: 'ds', dau: '<div class="td1">Điểm khống chế ' + esc(dk.ten) + '</div><div class="xy">X: ' + f3(dk.y) + '<br>Y: ' + f3(dk.x) + (dk.z != null ? '<br>Z: ' + dk.z : '') + '</div><div class="td2">' + esc(dk.tep || '') + '</div>',
-        nut: [['Dẫn tới', function () { batTimDiem(pk, 'Điểm ' + dk.ten); }, '', 'dan'], ['Dẫn đường', function () { danDuong(pk); }, 'p', 'xe'], ['Hiệu chỉnh', function () { if (gpsId === null) batGps(); chayHieuChinh(pk); }, 'p', 'gps'], ['Chép', function () { chep(dk.ten + '\t' + f3(dk.y) + '\t' + f3(dk.x)); }, 'p', 'chep'], ['Xóa', function () { Kho.xoa('ds', dk.id).then(function () { dsDs = dsDs.filter(function (d) { return d !== dk; }); anThanh(); V.ve(); }); }, 'd', 'xoa']] });
+        nut: [['Dẫn tới', function () { batTimDiem(pk, 'Điểm ' + dk.ten); }, '', 'dan'], ['Dẫn đường', function () { danDuong(pk); }, 'p', 'xe'], ['Chia sẻ', function () { chiaSeViTri(pk, 'Điểm khống chế ' + dk.ten); }, 'p', 'chiaSe'], ['Hiệu chỉnh', function () { if (gpsId === null) batGps(); chayHieuChinh(pk); }, 'p', 'gps'], ['Chép', function () { chep(dk.ten + '\t' + f3(dk.y) + '\t' + f3(dk.x)); }, 'p', 'chep'], ['Xóa', function () { Kho.xoa('ds', dk.id).then(function () { dsDs = dsDs.filter(function (d) { return d !== dk; }); anThanh(); V.ve(); }); }, 'd', 'xoa']] });
       return;
     }
     var hv = CV.tim(x, y, true); if (hv) { chamTruoc = null; thuaChon = dtChon = null; hienHinh(hv, x, y); return; }
